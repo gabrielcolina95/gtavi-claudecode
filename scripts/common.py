@@ -13,6 +13,21 @@ def tool(name):
     return p
 
 
+def cuda_dlls():
+    """Windows: make pip-installed CUDA 12 DLLs (nvidia-cublas-cu12, nvidia-cudnn-cu12) loadable by ctranslate2.
+    They land in site-packages/nvidia/*/bin, which is not on the DLL search path. Call before importing faster_whisper."""
+    if sys.platform != "win32":
+        return
+    try:
+        import nvidia
+    except ImportError:
+        return
+    for root in nvidia.__path__:
+        for b in Path(root).glob("*/bin"):
+            os.add_dll_directory(str(b))
+            os.environ["PATH"] = str(b) + os.pathsep + os.environ.get("PATH", "")
+
+
 def run(cmd, check=True, capture=False):
     r = subprocess.run(cmd, check=False, text=True, encoding="utf-8", errors="replace",
                        stdout=subprocess.PIPE if capture else None, stderr=subprocess.PIPE if capture else None)
