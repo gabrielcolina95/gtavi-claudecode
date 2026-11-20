@@ -155,13 +155,15 @@ def segment(seg, i, work):
         return out, dur, info
     sw, sh = size(seg["src"])
     pre = blurs(seg, sw, sh)
+    speed = seg.get("speed", 1.0)   # e.g. 0.65 = slow motion, to keep a short moment on screen while the voice explains it
+    pts, dur = f"(PTS-STARTPTS)/{speed}", (seg["end"] - seg["start"]) / speed
     if layout == "fill":
         cw, ch, cx, cy = window(seg, sw, sh, W / H, 1.0)
-        fg = f"[0:v]setpts=PTS-STARTPTS[src];{pre}[src]crop={cw}:{ch}:{cx}:{cy},scale={W}:{H},fps=30,setsar=1[v]"
+        fg = f"[0:v]setpts={pts}[src];{pre}[src]crop={cw}:{ch}:{cx}:{cy},scale={W}:{H},fps=30,setsar=1[v]"
         oy, oh, cap_y = 0, H, 760
     else:
         cw, ch, cx, cy = window(seg, sw, sh, FW / FH, 0.85)
-        fg = (f"[0:v]setpts=PTS-STARTPTS[src];{pre}[src]split[a][b];"
+        fg = (f"[0:v]setpts={pts}[src];{pre}[src]split[a][b];"
               f"[a]scale=-2:{H},crop={W}:{H},boxblur=30:3,eq=brightness=-0.15[bg];"
               f"[b]crop={cw}:{ch}:{cx}:{cy},scale={FW}:{FH}{',eq=' + seg['eq'] if seg.get('eq') else ''}[fg];"
               f"[bg][fg]overlay=0:{FY},fps=30,setsar=1[v]")
@@ -170,10 +172,10 @@ def segment(seg, i, work):
     if seg.get("logo"):   # game logo centered in the blurred band on top (gta2025 "every GTA" format)
         inputs.append((seg["logo"], None, None))
         fg = fg[:-3] + f"[w];[1:v]scale=-2:{LOGO_H},format=rgba[lg];[w][lg]overlay=(W-w)/2:{LOGO_Y}:shortest=1[v]"
-    encode(inputs, fg, out, seg["end"] - seg["start"])
+    encode(inputs, fg, out, dur)
     # map an arrow target from source fractions to output pixels
     to_out = lambda fx, fy: ((fx * sw - cx) / cw * W, oy + (fy * sh - cy) / ch * oh)
-    return out, seg["end"] - seg["start"], {"cap_y": cap_y, "to_out": to_out}
+    return out, dur, {"cap_y": cap_y, "to_out": to_out}
 
 
 def ass(spec, segs):
