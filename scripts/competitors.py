@@ -79,7 +79,7 @@ def thumbnail(url, vid, frames):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("query")
-    ap.add_argument("--creator", required=True, help="name the Shorts titles must contain")
+    ap.add_argument("--creator", default="", help="name the Shorts titles must contain (leave out with --channel to take all its Shorts)")
     ap.add_argument("--official", action="append", default=[], help="the creator's own channel names to skip")
     ap.add_argument("--out", required=True)
     ap.add_argument("--top", type=int, default=12)
@@ -90,14 +90,14 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     out = Path(a.out); frames = out / "frames"; frames.mkdir(parents=True, exist_ok=True)
     keys = {norm(a.creator)} | {norm(w) for w in a.creator.split() if len(w) >= 4}
-    own = {norm(a.creator)} | {norm(o) for o in a.official}
+    own = ({norm(a.creator)} if a.creator else set()) | {norm(o) for o in a.official}
 
     # 1. channels posting about the creator this week
     chans = {u.rstrip("/").split("/")[-1]: u.rstrip("/") for u in a.channel}
     for q in (() if a.channel else (a.query, a.query + " shorts", a.query + " clips")):
         for e in flat("https://www.youtube.com/results?search_query=" + q.replace(" ", "+") + WEEK, 40):
             ch, url = e.get("channel") or e.get("uploader"), e.get("channel_url") or e.get("url") or ""
-            if not ch or norm(ch) in own or norm(ch).startswith(norm(a.creator)):
+            if not ch or norm(ch) in own or (a.creator and norm(ch).startswith(norm(a.creator))):
                 continue
             if "/channel/" in url or "/@" in url:
                 chans.setdefault(ch, url.split("?")[0])
@@ -145,7 +145,7 @@ def main():
     print(f"skipped {old} Shorts older than {a.max_age_h:g} h")
     save_json(out / "data.json", {"query": a.query, "creator": a.creator, "run_at": now.isoformat(), "max_age_h": a.max_age_h,
                                   "skipped_old": old, "channels": rows, "top_shorts": top})
-    L = [f"# Competitors: {a.creator} ({a.query})", "", f"Run {now:%Y-%m-%d %H:%M} UTC. YouTube only; TikTok and Instagram not covered. "
+    L = [f"# Competitors: {a.creator or a.query} ({a.query})", "", f"Run {now:%Y-%m-%d %H:%M} UTC. YouTube only; TikTok and Instagram not covered. "
          f"Top Shorts limited to the last {a.max_age_h:g} h ({old} older ones skipped); the channel table counts all their matching Shorts.", "",
          "## Channels", "", "| channel | followers | matching Shorts | median views | max views | total views |", "|---|---|---|---|---|---|"]
     for r in rows:
