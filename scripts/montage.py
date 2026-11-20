@@ -17,6 +17,12 @@ spec.json:
                "texts": [[0, 4.5, "cada canasta que metes"], [4.5, 12.5, "te da *+2%* de enfoque"]],
                "arrow": [5, 12.5, 0.80, 0.90],              # t0, t1 (segment time), target x, y (source fractions)
                "blur": [[0.89, 0.46, 0.11, 0.12]]}]}        # boxes to blur (stream overlays), source fractions
+Comparisons: "verdict": "same" (green circle with =) or "diff" (red circle with a crossed =) pops in on the seam
+between the two panels at "verdict_at" seconds into the segment (default 1).
+Per-game headings instead: "top"/"bottom" get "head": {"name": "GTA V", "note": "rompes el vidrio", "mark": "x"}
+(mark: check, x, same, diff); each panel then gets a text band above it; "pop": false skips the pop-in animation.
+Title card: {"layout": "intro", "src": ..., "start": ..., "end": ..., "text": "line 1\nline *2*"} (clip blurred behind).
+"title" at the top level is optional (kept on top for the whole clip).
 """
 import json, re, sys
 from pathlib import Path
@@ -26,6 +32,28 @@ from common import ffprobe, run, tool
 W, H = 1080, 1920
 FW, FH = 1080, 1350            # foreground 4:5
 FY = (H - FH) // 2             # foreground top
+# mark drawings, centered on their position: circle, "=", "crossed =", check and x
+CIRCLE = "m 58 0 b 90 0 116 26 116 58 b 116 90 90 116 58 116 b 26 116 0 90 0 58 b 0 26 26 0 58 0"
+EQUAL = "m 0 0 l 64 0 l 64 16 l 0 16 m 0 32 l 64 32 l 64 48 l 0 48"
+SLASH = " m 40 -14 l 54 -10 l 24 62 l 10 58"
+CHECK = "m 0 30 l 14 16 l 28 30 l 58 0 l 72 14 l 28 58"
+XMARK = "m 0 10 l 10 0 l 30 20 l 50 0 l 60 10 l 40 30 l 60 50 l 50 60 l 30 40 l 10 60 l 0 50 l 20 30"
+MARKS = {"same": ("&H00B000&", EQUAL), "diff": ("&H0000E0&", EQUAL + SLASH),
+         "check": ("&H00B000&", CHECK), "x": ("&H0000E0&", XMARK)}
+
+
+def pop(scale=100):
+    """ASS tags: grow from nothing, overshoot a little, settle at `scale` %."""
+    big = round(scale * 1.15)
+    return rf"\fscx0\fscy0\t(0,160,\fscx{big}\fscy{big})\t(160,260,\fscx{scale}\fscy{scale})"
+
+
+def mark(layer, a, b, x, y, kind, scale=100, animate=True):
+    """Two events: a colored circle and a white glyph (check, x, = or crossed =), centered on (x, y)."""
+    color, glyph = MARKS[kind]
+    tags = pop(scale) if animate else rf"\fscx{scale}\fscy{scale}"
+    return [f"Dialogue: {layer},{t(a)},{t(b)},Badge,,0,0,0,,{{\\an5\\pos({x},{y})\\1c{color}{tags}\\p1}}{CIRCLE}{{\\p0}}",
+            f"Dialogue: {layer + 1},{t(a)},{t(b)},Badge,,0,0,0,,{{\\an5\\pos({x},{y})\\bord0{tags}\\p1}}{glyph}{{\\p0}}"]
 EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿️‍]")
 
 
@@ -78,8 +106,18 @@ def segment(seg, i, work):
     "stack" (two sources stacked, e.g. GTA V on top and GTA VI below). Returns (file, seconds, info)."""
     out = work / f"seg{i}.mp4"
     layout = seg.get("layout", "window")
+    if layout == "intro":
+        # title card: the clip fills the frame, blurred and darkened, with a big title on top (drawn in ass())
+        sw, sh = size(seg["src"]); cw, ch, cx, cy = window(seg, sw, sh, W / H, 1.0)
+        dur = seg["end"] - seg["start"]
+        fg = (f"[0:v]setpts=PTS-STARTPTS,crop={cw}:{ch}:{cx}:{cy},scale={W}:{H},boxblur=10:2,"
+              f"eq=brightness=-0.2,fps=30,setsar=1[v]")
+        encode([(seg["src"], seg["start"], seg["end"])], fg, out, dur)
+        return out, dur, {"cap_y": H // 2}
     if layout == "stack":
-        PH, PY = 800, (170, 970)                   # panel height and tops
+        heads = "head" in seg["top"] or "head" in seg["bottom"]
+        # with per-game headings: a 160 px text band above each panel; otherwise panels touch and labels sit inside
+        PH, PY = (760, (160, 1080)) if heads else (800, (170, 970))
         dur = min(seg["top"]["end"] - seg["top"]["start"], seg["bottom"]["end"] - seg["bottom"]["start"])
         parts, fg = [], ""
         for k, key in enumerate(("top", "bottom")):
@@ -91,7 +129,10 @@ def segment(seg, i, work):
                f"[t][q1]overlay=0:{PY[1]}:shortest=1,fps=30,setsar=1[v]")
         encode(parts, fg, out, dur)
         labels = seg.get("labels") or ["", ""]
-        return out, dur, {"cap_y": PY[1] - 2, "labels": [(labels[j], PY[j] + 20) for j in (0, 1)]}
+        info = {"cap_y": PY[1] - 2, "labels": [(labels[j], PY[j] + 20) for j in (0, 1)]}
+        if heads:
+            info["bands"] = [PY[0] - 160, PY[1] - 160]
+        return out, dur, info
     sw, sh = size(seg["src"])
     pre = blurs(seg, sw, sh)
     if layout == "fill":
@@ -122,20 +163,38 @@ Style: Title,Arial Black,72,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,
 Style: Cap,Arial Black,78,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,7,0,5,60,60,0,1
 Style: Arrow,Arial,20,&H000000FF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,4,0,7,0,0,0,1
 Style: Label,Arial Black,64,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,6,0,7,40,40,0,1
+Style: Badge,Arial,20,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,5,0,5,0,0,0,1
+Style: Intro,Arial Black,132,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,9,0,5,50,50,0,1
+Style: Note,Arial Black,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,5,0,7,40,40,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     ev, off = [], 0.0
     total = sum(d for _, d, _ in segs)
-    ev.append(f"Dialogue: 0,{t(0)},{t(total)},Title,,0,0,0,,{txt(spec['title'])}")
+    if spec.get("title"):  # optional: a title kept on top for the whole clip
+        ev.append(f"Dialogue: 0,{t(0)},{t(total)},Title,,0,0,0,,{txt(spec['title'])}")
     for seg, (_, dur, info) in zip(spec["segments"], segs):
-        for label, ly in info.get("labels", []):
+        if seg.get("layout") == "intro":
+            body = "\\N".join(txt(line) for line in seg.get("text", "").split("\n"))
+            ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{H // 2}){pop()}}}{body}")
+        for j, key in enumerate(("top", "bottom")):
+            h = seg[key].get("head") if isinstance(seg.get(key), dict) else None
+            if not h or "bands" not in info:
+                continue
+            yb = info["bands"][j]
+            at = off + h.get("at", 0.6 + 0.8 * j)   # top mark pops first, then the bottom one
+            if h.get("mark") in MARKS:
+                ev += mark(3, at, off + dur, 82, yb + 56, h["mark"], 80, seg.get("pop", True))
+            ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Label,,0,0,0,,{{\\an7\\pos(150,{yb + 20})}}{txt(h.get('name', ''))}")
+            ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Note,,0,0,0,,{{\\an7\\pos(40,{yb + 100})}}{txt(h.get('note', ''))}")
+        for label, ly in ([] if "bands" in info else info.get("labels", [])):
             if label:
                 ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Label,,0,0,0,,{{\\pos(40,{ly})}}{txt(label)}")
         for a, b, s in seg.get("texts", []):
             cy = seg.get("cap_y", info["cap_y"])  # per-segment override, e.g. to keep the text clear of an arrow
-            ev.append(f"Dialogue: 1,{t(off + a)},{t(off + min(b, dur))},Cap,,0,0,0,,{{\\pos({W // 2},{cy})}}{txt(s)}")
+            cx = (W - 190) // 2 if seg.get("verdict") else W // 2  # leave room for the verdict badge on the right
+            ev.append(f"Dialogue: 1,{t(off + a)},{t(off + min(b, dur))},Cap,,0,0,0,,{{\\pos({cx},{cy})}}{txt(s)}")
         if seg.get("arrow") and "to_out" in info:
             a, b, fx, fy = seg["arrow"]
             x, y = info["to_out"](fx, fy)
@@ -143,6 +202,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             # downward arrow whose tip sits just above the target
             shape = "m -22 -150 l 22 -150 l 22 -70 l 60 -70 l 0 0 l -60 -70 l -22 -70"
             ev.append(f"Dialogue: 2,{t(off + a)},{t(off + min(b, dur))},Arrow,,0,0,0,,{{\\pos({x},{y})\\p1}}{shape}{{\\p0}}")
+        if seg.get("verdict") in MARKS:
+            x, y = seg.get("verdict_pos", (W - 100, info["cap_y"] if "labels" in info else 330))
+            ev += mark(3, off + seg.get("verdict_at", 1.0), off + dur, x, y, seg["verdict"])
         off += dur
     return hdr + "\n".join(ev) + "\n", total
 

@@ -3,6 +3,8 @@
 Finds clip channels through YouTube search (this week's uploads), reads each channel's Shorts tab, keeps
 Shorts whose title names the creator, then pulls full stats and a first-3-seconds frame strip for the top ones.
 Writes <out>/report.md, <out>/data.json and <out>/frames/<id>.jpg (frames at 0.3 s, 1.5 s, 3.0 s).
+Audio column: the song YouTube recognised (artist - track) plus description lines that name music or a sound.
+Requests are spaced (--sleep-requests) so YouTube does not answer 429.
 
 usage: python competitors.py "kai cenat gta 6" --creator "Kai Cenat" --out research/2026-11-19_kai-gta6 [--top 12]
 """
@@ -13,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from common import run, save_json, tool, ytdlp_base
 
 WEEK = "&sp=EgIIAw%253D%253D"  # YouTube search filter: uploaded this week
+SLOW = ["--sleep-requests", "1.5"]  # space requests out: parallel or rapid calls get HTTP 429
+MUSIC = re.compile(r"(?i)music|song|sound|audio|canci[oó]n|m[uú]sica|♪|🎵|🎶")
 
 
 def norm(s):
@@ -20,7 +24,7 @@ def norm(s):
 
 
 def flat(url, n):
-    r = run(ytdlp_base() + ["-J", "--flat-playlist", "--playlist-end", str(n), url], check=False, capture=True)
+    r = run(ytdlp_base() + SLOW + ["-J", "--flat-playlist", "--playlist-end", str(n), url], check=False, capture=True)
     try:
         return json.loads(r.stdout).get("entries") or []
     except (json.JSONDecodeError, AttributeError):
@@ -28,11 +32,18 @@ def flat(url, n):
 
 
 def full(url):
-    r = run(ytdlp_base() + ["-J", "--skip-download", url], check=False, capture=True)
+    r = run(ytdlp_base() + SLOW + ["-J", "--skip-download", url], check=False, capture=True)
     try:
         return json.loads(r.stdout)
     except json.JSONDecodeError:
         return {}
+
+
+def audio(d):
+    """What the Short sounds like: YouTube's recognised song, else description lines about music/sound."""
+    song = " - ".join(x for x in (d.get("artist"), d.get("track")) if x)
+    lines = [l.strip() for l in (d.get("description") or "").splitlines() if MUSIC.search(l)]
+    return "; ".join(([song] if song else []) + lines[:2])[:140] or None
 
 
 def first_seconds(vid, frames):
@@ -133,7 +144,7 @@ def main():
                   "uploaded": datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else d.get("upload_date"),
                   "age_h": age_h, "views_per_h": round(s["views"] / age_h) if age_h else None,
                   "followers": d.get("channel_follower_count"), "hashtags": sorted(set(re.findall(r"#\w+", (d.get("description") or "") + " " + (d.get("title") or "")))),
-                  "description": (d.get("description") or "")[:300], "frames": first_seconds(s["id"], frames),
+                  "description": (d.get("description") or "")[:300], "audio": audio(d), "frames": first_seconds(s["id"], frames),
                   "mid": mid_frame(s["id"], (d.get("duration") or 20) / 2, frames),
                   "thumb": thumbnail(d.get("thumbnail"), s["id"], frames)})
         for r in rows:
@@ -153,11 +164,11 @@ def main():
                  if isinstance(r.get("followers"), int) else
                  f"| [{r['channel']}]({r['url']}) | ? | {r['matching_shorts']} | {r['median_views']:,} | {r['max_views']:,} | {r['total_views']:,} |")
     img = lambda f: f"![](frames/{f})" if f else "-"
-    L += ["", "## Top Shorts", "", "| views | views/h | length | age h | channel | title | hashtags | thumbnail | first 3 s | middle |",
-          "|---|---|---|---|---|---|---|---|---|---|"]
+    L += ["", "## Top Shorts", "", "| views | views/h | length | age h | channel | title | hashtags | audio | thumbnail | first 3 s | middle |",
+          "|---|---|---|---|---|---|---|---|---|---|---|"]
     for s in top:
         L.append(f"| {s['views']:,} | {s['views_per_h'] or '?'} | {s['duration'] or '?'} s | {s['age_h'] or '?'} | {s['channel']} | "
-                 f"[{s['title']}](https://www.youtube.com/shorts/{s['id']}) | {' '.join(s['hashtags'][:6])} | "
+                 f"[{s['title']}](https://www.youtube.com/shorts/{s['id']}) | {' '.join(s['hashtags'][:6])} | {(s.get('audio') or '-').replace('|', '/')} | "
                  f"{img(s.get('thumb'))} | {img(s['frames'])} | {img(s.get('mid'))} |")
     report = out / "report.md"
     old = report.read_text(encoding="utf-8") if report.exists() else ""
