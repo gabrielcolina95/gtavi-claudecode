@@ -13,6 +13,8 @@ Run:
 - `blur`: full video centered over a blurred copy. Use when cropping would cut off the action.
 - `facecam`: gameplay with the streamer's camera shown. Use for reactions.
 
+For tips and "what happens if" Shorts (several moments, our own text, red arrows, no streamer face), write a spec and run `python "${CLAUDE_PLUGIN_ROOT}/scripts/montage.py" spec.json out.mp4` (format in the script's docstring). Every caption must describe what the footage shows; take the facts from the game's own UI or from footage of the same action in several sources. It renders muted: the human adds a licensed trending sound in the app.
+
 Before running:
 
 1. Get 3 hook options from the `hook-writer` skill and use the best one.
