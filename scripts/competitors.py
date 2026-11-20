@@ -49,6 +49,33 @@ def first_seconds(vid, frames):
     return out.name if out.exists() else None
 
 
+def mid_frame(vid, at, frames):
+    """One frame from the middle of the Short: shows the caption style once the hook is gone."""
+    clip = frames / f"{vid}_mid.mp4"
+    run(ytdlp_base() + ["-f", "bv*[height<=720][vcodec^=avc1]/bv*[height<=720]/bv*/b", "--download-sections", f"*{at:.1f}-{at + 1:.1f}",
+                        "--force-overwrites", "-o", str(clip), f"https://www.youtube.com/shorts/{vid}"], check=False, capture=True)
+    out = frames / f"{vid}_mid.jpg"
+    if clip.exists():
+        run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(clip), "-frames:v", "1", "-vf", "scale=240:-2", str(out)], check=False)
+        clip.unlink(missing_ok=True)
+    return out.name if out.exists() else None
+
+
+def thumbnail(url, vid, frames):
+    if not url:
+        return None
+    try:
+        import requests
+        r = requests.get(url, timeout=15); r.raise_for_status()
+        raw = frames / f"{vid}_thumb_raw"; raw.write_bytes(r.content)
+        out = frames / f"{vid}_thumb.jpg"
+        run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(raw), "-vf", "scale=240:-2", str(out)], check=False)
+        raw.unlink(missing_ok=True)
+        return out.name if out.exists() else None
+    except Exception:
+        return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("query")
@@ -105,7 +132,9 @@ def main():
                   "uploaded": datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else d.get("upload_date"),
                   "age_h": age_h, "views_per_h": round(s["views"] / age_h) if age_h else None,
                   "followers": d.get("channel_follower_count"), "hashtags": sorted(set(re.findall(r"#\w+", (d.get("description") or "") + " " + (d.get("title") or "")))),
-                  "description": (d.get("description") or "")[:300], "frames": first_seconds(s["id"], frames)})
+                  "description": (d.get("description") or "")[:300], "frames": first_seconds(s["id"], frames),
+                  "mid": mid_frame(s["id"], (d.get("duration") or 20) / 2, frames),
+                  "thumb": thumbnail(d.get("thumbnail"), s["id"], frames)})
         for r in rows:
             if r["channel"] == s["channel"] and s["followers"]:
                 r["followers"] = s["followers"]
@@ -122,13 +151,25 @@ def main():
         L.append(f"| [{r['channel']}]({r['url']}) | {r.get('followers') or '?':,} | {r['matching_shorts']} | {r['median_views']:,} | {r['max_views']:,} | {r['total_views']:,} |"
                  if isinstance(r.get("followers"), int) else
                  f"| [{r['channel']}]({r['url']}) | ? | {r['matching_shorts']} | {r['median_views']:,} | {r['max_views']:,} | {r['total_views']:,} |")
-    L += ["", "## Top Shorts", "", "| views | views/h | length | age h | channel | title | hashtags | first 3 s |", "|---|---|---|---|---|---|---|---|"]
+    img = lambda f: f"![](frames/{f})" if f else "-"
+    L += ["", "## Top Shorts", "", "| views | views/h | length | age h | channel | title | hashtags | thumbnail | first 3 s | middle |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
     for s in top:
         L.append(f"| {s['views']:,} | {s['views_per_h'] or '?'} | {s['duration'] or '?'} s | {s['age_h'] or '?'} | {s['channel']} | "
                  f"[{s['title']}](https://www.youtube.com/shorts/{s['id']}) | {' '.join(s['hashtags'][:6])} | "
-                 + (f"![](frames/{s['frames']})" if s["frames"] else "-") + " |")
-    L += ["", "## Findings", "", "(written after looking at the frames: hooks, first 3 seconds, layout, length, captions, posting pattern)", ""]
-    (out / "report.md").write_text("\n".join(L), encoding="utf-8")
+                 f"{img(s.get('thumb'))} | {img(s['frames'])} | {img(s.get('mid'))} |")
+    report = out / "report.md"
+    old = report.read_text(encoding="utf-8") if report.exists() else ""
+    kept = old[old.index("## Findings"):] if "## Findings" in old else None
+    L += [""] + ([kept] if kept else [
+        "## Findings", "",
+        "Look at every thumbnail, first-3-s strip and middle frame, then write:", "",
+        "- Titles: the post title vs the text burned into the video; wording, slang, caps, emoji.",
+        "- On-video text style: box or outline, font weight, colors, highlight color, position (top, seam, middle), lines, emoji or not.",
+        "- Captions: word-by-word or phrases, color of the active word, position, size, how swears are handled.",
+        "- Thumbnail: the frame or custom cover, text on it.",
+        "- Hook in the first 3 s, layout, length, credit/watermark, posting pattern.", ""])
+    report.write_text("\n".join(L), encoding="utf-8")
     print(f"-> {out / 'report.md'}")
 
 

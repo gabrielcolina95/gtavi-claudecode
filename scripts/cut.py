@@ -37,8 +37,16 @@ def clean(s, profanity=False):
     return s if profanity else _SWEARS.sub(_mask, s)
 
 
+EMOJI = _re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿️‍]")
+
+
+def no_emoji(s):
+    """libass draws emoji as monochrome outlines, so they never go on the video; keep them in the post caption."""
+    return _re.sub(r"\s{2,}", " ", EMOJI.sub("", s or "")).strip()
+
+
 def esc(s):
-    return s.replace("\\", "").replace("{", "(").replace("}", ")").replace("\n", " ")
+    return no_emoji(s).replace("\\", "").replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
 def wrap(text, width):
@@ -210,6 +218,9 @@ def main():
     ap.add_argument("--cam", default="auto", help="auto (find the webcam) or x:y:w:h fractions")
     ap.add_argument("--start", type=float); ap.add_argument("--end", type=float)
     a = ap.parse_args()
+    if EMOJI.search((a.title or "") + a.hook):
+        print("note: emoji removed from the on-video text (they render as black outlines); put them in the post caption")
+    a.title, a.hook = no_emoji(a.title) or None, no_emoji(a.hook)
     d = Path(a.job); c = load_json(d / "candidates.json")
     pick = next(x for x in c["candidates"] if x["n"] == a.pick)
     s0 = a.start if a.start is not None else pick["start"]; e0 = a.end if a.end is not None else pick["end"]

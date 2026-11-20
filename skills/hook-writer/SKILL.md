@@ -11,6 +11,15 @@ Write 3 options per clip. Sentence case. Short: 3 to 9 words fit the hook box.
 
 Before writing, look at 3 to 5 of the best-performing clips of the same creator or campaign: the campaign's top-clipper list (the human can paste it or a screenshot once joined), or `python "${CLAUDE_PLUGIN_ROOT}/scripts/competitors.py" "<creator> gta 6" --creator "<creator>" --out research/<date>_<creator>` (finds the clip channels, ranks their Shorts and saves the first 3 seconds of the top ones as frame strips; look at them). Note for each: what the first 3 seconds show and say, the hook text, the length. Reuse the patterns, never the exact words. Save new patterns to `learning.md`.
 
+## Voice: talk like the audience, not like a headline
+
+Streamer-clip viewers are mostly Gen Z. A literal headline ("Kai Cenat throws an NPC into the ocean in GTA 6") reads like a news ticker; write it the way chat would say it.
+
+- Lean on the streamer's own words: a real line from the clip in quotes beats any description ("Kai said 'we'll put you in the ocean' and MEANT IT 😭"). Only quote what they actually said; check the transcript.
+- Current slang, used lightly and only where it fits: "he's HIM", "crashed out", "fumbled", "cooked", "ate", "no shot", "W / L", "bro", "chat". 😭 and 💀 are the go-to emojis for funny clips.
+- Lowercase or sentence case reads more native than Title Case. Keep CAPS for 1 or 2 words that carry the joke.
+- Slang ages fast: check what the top clips of this creator say this week (see "Study the winners first") and drop words nobody uses anymore. Never force slang into a news, tip or tutorial post.
+
 ## The first 3 seconds
 
 The hook text is on screen from the first frame, and the clip opens on action or a line worth hearing, not on a menu, a loading screen or silence. If the strongest moment comes late, start the clip closer to it.
