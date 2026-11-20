@@ -20,7 +20,7 @@ spec.json:
 Comparisons: "verdict": "same" (green circle with =) or "diff" (red circle with a crossed =) pops in on the seam
 between the two panels at "verdict_at" seconds into the segment (default 1).
 Per-game headings instead: "top"/"bottom" get "head": {"name": "GTA V", "note": "rompes el vidrio", "mark": "x"}
-(mark: check, x, same, diff); each panel then gets a text band above it; "pop": false skips the pop-in animation.
+(mark: check, x, same, diff; optional "logo": a PNG shown on the right of the band); each panel then gets a text band above it; "pop": false skips the pop-in animation.
 Title card: {"layout": "intro", "src": ..., "start": ..., "end": ..., "text": "line 1\nline *2*"} (clip blurred behind).
 "title" at the top level is optional (kept on top for the whole clip).
 "transition": "zoom" at the top level: zoom-punch + flash between segments (the title card flies out into the first one);
@@ -97,7 +97,7 @@ def blurs(seg, sw, sh, label="src"):
 def encode(inputs, fg, out, dur):
     cmd = [tool("ffmpeg"), "-y", "-v", "error"]
     for src, a, b in inputs:
-        cmd += ["-ss", str(a), "-t", f"{b - a:.3f}", "-i", src]
+        cmd += ["-loop", "1", "-i", src] if a is None else ["-ss", str(a), "-t", f"{b - a:.3f}", "-i", src]  # a None: still image
     # -t on the output too: overlays fed by a generated background must never run past the segment
     run(cmd + ["-filter_complex", fg, "-map", "[v]", "-an", "-t", f"{dur:.3f}",
                "-c:v", "libx264", "-preset", "fast", "-crf", "18", str(out)])
@@ -130,6 +130,13 @@ def segment(seg, i, work):
             fg += f"[{k}:v]setpts=PTS-STARTPTS[p{k}];{blurs(s, sw, sh, f'p{k}')}[p{k}]crop={cw}:{ch}:{cx}:{cy},scale={W}:{PH},{eq}setsar=1[q{k}];"
         fg += (f"color=black:s={W}x{H}:r=30:d={dur:.2f}[bg];[bg][q0]overlay=0:{PY[0]}:shortest=1[t];"
                f"[t][q1]overlay=0:{PY[1]}:shortest=1,fps=30,setsar=1[v]")
+        # game logo on the right of each heading band ("head": {"logo": "gta5.png"}), 136 px tall
+        for k, key in enumerate(("top", "bottom")):
+            logo = seg[key].get("head", {}).get("logo") if heads else None
+            if logo:
+                n = len(parts); parts.append((logo, None, None))
+                fg = fg[:-3] + (f"[w{k}];[{n}:v]scale=-2:136,format=rgba[l{k}];"
+                                f"[w{k}][l{k}]overlay=W-w-24:{PY[k] - 160 + 12}:shortest=1[v]")
         encode(parts, fg, out, dur)
         labels = seg.get("labels") or ["", ""]
         info = {"cap_y": PY[1] - 2, "labels": [(labels[j], PY[j] + 20) for j in (0, 1)]}
