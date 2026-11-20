@@ -13,7 +13,7 @@ Run:
 - `blur`: full video centered over a blurred copy. Use when cropping would cut off the action.
 - `facecam`: gameplay with the streamer's camera shown. Use for reactions.
 
-For tips and "what happens if" Shorts (several moments, our own text, red arrows, no streamer face), write a spec and run `python "${CLAUDE_PLUGIN_ROOT}/scripts/montage.py" spec.json out.mp4` (format in the script's docstring). Every caption must describe what the footage shows; take the facts from the game's own UI or from footage of the same action in several sources. It renders muted: the human adds a licensed trending sound in the app.
+For tips and "what happens if" Shorts (several moments, our own text, red arrows, no streamer face), write a spec and run `python "${CLAUDE_PLUGIN_ROOT}/scripts/montage.py" spec.json out.mp4` (format in the script's docstring). Every caption must describe what the footage shows; take the facts from the game's own UI or from footage of the same action in several sources. It renders muted: the human adds a licensed trending sound in the app. Layouts per segment: `fill` (full-screen 9:16, the default choice with clean no-commentary walkthroughs, which is what the winning tips pages do), `window` (4:5 window over a blurred copy, when the source has a streamer cam or overlays to keep out), `stack` (GTA 5 on top, GTA 6 below, for comparisons). Find GTA 6 moments in walkthroughs by contact sheets (a frame every 15 s), read the game's own help boxes, and cross-check facts with written guides.
 
 Before running:
 
