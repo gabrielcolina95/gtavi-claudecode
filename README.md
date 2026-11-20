@@ -6,7 +6,7 @@
 
 <p align="center"><b>Rockstar made the game.<br>Claude Code makes you the money.</b></p>
 
-<p align="center">GTA 6 is about to break the internet. Claude Code watches the biggest streams, catches the second chat explodes and hands you a ready-to-post vertical clip. Campaigns pay per 1,000 views. You just hit post.</p>
+<p align="center">GTA 6 is out and breaking the internet. Claude Code watches the biggest streams, catches the second chat explodes and hands you a ready-to-post vertical clip. Campaigns pay per 1,000 views. You just hit post.</p>
 
 <p align="center"><img src="https://img.shields.io/badge/Claude_Code-plugin-e8457f" alt="Claude Code: plugin"> <img src="https://img.shields.io/badge/skills-16-e8457f" alt="skills: 16"> <img src="https://img.shields.io/badge/clips-1080x1920-e8457f" alt="clips: 1080x1920"> <img src="https://img.shields.io/badge/languages-5-e8457f" alt="languages: 5"></p>
 <p align="center"><img src="https://img.shields.io/badge/GTA_6-Nov_19-e8457f" alt="GTA 6: Nov 19"> <img src="https://img.shields.io/badge/license-MIT-e8457f" alt="license: MIT"></p>
@@ -16,9 +16,11 @@
 </div>
 
 ```
-/plugin marketplace add Bodila51/gtavi-claudecode
+/plugin marketplace add gabrielcolina95/gtavi-claudecode
 /plugin install gtavi-claudecode@gtavi-claudecode
 ```
+
+This is Gabriel's fork of [Bodila51/gtavi-claudecode](https://github.com/Bodila51/gtavi-claudecode). To install the original instead, use `Bodila51/gtavi-claudecode` in the first line.
 
 Two lines in Claude Code. In 10 minutes you have: the tools installed, your page folder, today's trending GTA 6 videos, the best moments picked and your first vertical clips ready to post.
 
@@ -88,6 +90,44 @@ python scripts/check.py jobs/<id>/edits/clip_2.mp4 --campaign campaigns.md
 python scripts/live.py "https://www.youtube.com/watch?v=<live>" --minutes 60
 ```
 
+More scripts:
+
+```
+# Twitch reaction clip: face on top, game below, title on the seam
+python scripts/live.py "https://twitch.tv/<login>" --minutes 60
+python scripts/cut.py jobs/<id> --pick 1 --layout react --title "He REALIZED why GTA 6 took 13 YEARS" --title-style box
+python scripts/facecam.py <video> --start 30 --end 60 --debug cam.jpg
+
+# One clip in 5 languages
+python scripts/translate.py jobs/<id> --pick 1 --langs es,pt,de,ru --voice
+
+# Fan questions into HOW TO posts
+python scripts/questions.py --subs GTA6,GTA,GrandTheftAutoV --days 3 --out questions.md
+
+# Secrets map: scan, verify, then post verified entries only
+python scripts/secrets_map.py scan jobs/<id>
+python scripts/secrets_map.py verify <id> --by "played it myself"
+python scripts/secrets_map.py posts --out secrets-posts.md
+
+# Payouts from your own numbers
+python scripts/payouts.py add --platform tiktok --post-url URL --views 12000 --rate-per-1k 0.5 --campaign NAME
+python scripts/payouts.py report
+```
+
+`cut.py` layouts: `fill`, `blur` (default), `facecam` and `react`. Captions: `word` (default), `bubble` or `none`. Slurs are always masked in captions; add `--allow-profanity` to keep ordinary swear words.
+
 Windows, macOS or Linux, Python 3.10+. An NVIDIA GPU makes transcription faster; on the CPU a 12-minute video takes about 5 minutes.
+
+## Project layout
+
+```
+.claude-plugin/   plugin.json and marketplace.json for /plugin install
+skills/           the 16 skills (cheat-codes and playbook carry reference files)
+scripts/          the Python tools the skills call (common.py and twitch.py are shared helpers)
+docs/             logo
+requirements.txt  Python dependencies
+```
+
+Clips and work files go to `jobs/`, which git ignores along with `.mp4`, `.wav` and `.ts` files.
 
 MIT license.
