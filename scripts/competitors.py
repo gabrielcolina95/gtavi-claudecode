@@ -85,6 +85,7 @@ def main():
     ap.add_argument("--top", type=int, default=12)
     ap.add_argument("--per-channel", type=int, default=30)
     ap.add_argument("--max-age-h", type=float, default=168, help="skip Shorts older than this (default: one week)")
+    ap.add_argument("--channel", action="append", default=[], help="study this channel URL (e.g. https://www.youtube.com/@MatiClipss) instead of searching")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     out = Path(a.out); frames = out / "frames"; frames.mkdir(parents=True, exist_ok=True)
@@ -92,8 +93,8 @@ def main():
     own = {norm(a.creator)} | {norm(o) for o in a.official}
 
     # 1. channels posting about the creator this week
-    chans = {}
-    for q in (a.query, a.query + " shorts", a.query + " clips"):
+    chans = {u.rstrip("/").split("/")[-1]: u.rstrip("/") for u in a.channel}
+    for q in (() if a.channel else (a.query, a.query + " shorts", a.query + " clips")):
         for e in flat("https://www.youtube.com/results?search_query=" + q.replace(" ", "+") + WEEK, 40):
             ch, url = e.get("channel") or e.get("uploader"), e.get("channel_url") or e.get("url") or ""
             if not ch or norm(ch) in own or norm(ch).startswith(norm(a.creator)):
