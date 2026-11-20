@@ -36,6 +36,7 @@ FW, FH = 1080, 1350            # foreground 4:5
 FY = (H - FH) // 2             # foreground top
 INTRO_X = (270, 810)           # title card "versus": centers of the left and right names / logos
 INTRO_VS_Y, INTRO_LOGO_Y, INTRO_LOGO_H = 960, 1060, 300
+LOGO_Y, LOGO_H = 18, 200       # "window" layout: logo in the top blurred band; "year" goes right under it
 # mark drawings, centered on their position: circle, "=", "crossed =", check and x
 CIRCLE = "m 58 0 b 90 0 116 26 116 58 b 116 90 90 116 58 116 b 26 116 0 90 0 58 b 0 26 26 0 58 0"
 EQUAL = "m 0 0 l 64 0 l 64 16 l 0 16 m 0 32 l 64 32 l 64 48 l 0 48"
@@ -162,9 +163,14 @@ def segment(seg, i, work):
         cw, ch, cx, cy = window(seg, sw, sh, FW / FH, 0.85)
         fg = (f"[0:v]setpts=PTS-STARTPTS[src];{pre}[src]split[a][b];"
               f"[a]scale=-2:{H},crop={W}:{H},boxblur=30:3,eq=brightness=-0.15[bg];"
-              f"[b]crop={cw}:{ch}:{cx}:{cy},scale={FW}:{FH}[fg];[bg][fg]overlay=0:{FY},fps=30,setsar=1[v]")
+              f"[b]crop={cw}:{ch}:{cx}:{cy},scale={FW}:{FH}{',eq=' + seg['eq'] if seg.get('eq') else ''}[fg];"
+              f"[bg][fg]overlay=0:{FY},fps=30,setsar=1[v]")
         oy, oh, cap_y = FY, FH, FY + 330
-    encode([(seg["src"], seg["start"], seg["end"])], fg, out, seg["end"] - seg["start"])
+    inputs = [(seg["src"], seg["start"], seg["end"])]
+    if seg.get("logo"):   # game logo centered in the blurred band on top (gta2025 "every GTA" format)
+        inputs.append((seg["logo"], None, None))
+        fg = fg[:-3] + f"[w];[1:v]scale=-2:{LOGO_H},format=rgba[lg];[w][lg]overlay=(W-w)/2:{LOGO_Y}:shortest=1[v]"
+    encode(inputs, fg, out, seg["end"] - seg["start"])
     # map an arrow target from source fractions to output pixels
     to_out = lambda fx, fy: ((fx * sw - cx) / cw * W, oy + (fy * sh - cy) / ch * oh)
     return out, seg["end"] - seg["start"], {"cap_y": cap_y, "to_out": to_out}
@@ -184,6 +190,7 @@ Style: Arrow,Arial,20,&H000000FF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,10
 Style: Label,Arial Black,64,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,6,0,7,40,40,0,1
 Style: Badge,Arial,20,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,5,0,5,0,0,0,1
 Style: Intro,Arial Black,132,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,9,0,5,50,50,0,1
+Style: Year,Arial Black,50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,4,0,8,0,0,0,1
 Style: Note,Arial Black,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,5,0,7,40,40,0,1
 
 [Events]
@@ -221,6 +228,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for label, ly in ([] if "bands" in info else info.get("labels", [])):
             if label:
                 ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Label,,0,0,0,,{{\\pos(40,{ly})}}{txt(label)}")
+        if seg.get("year"):
+            ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Year,,0,0,0,,{{\\an8\\pos({W // 2},{LOGO_Y + LOGO_H + 2})}}{txt(str(seg['year']))}")
         for a, b, s in seg.get("texts", []):
             cy = seg.get("cap_y", info["cap_y"])  # per-segment override, e.g. to keep the text clear of an arrow
             cx = (W - 190) // 2 if seg.get("verdict") else W // 2  # leave room for the verdict badge on the right
