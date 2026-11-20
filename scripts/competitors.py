@@ -3,7 +3,7 @@
 Finds clip channels through YouTube search (this week's uploads), reads each channel's Shorts tab, keeps
 Shorts whose title names the creator, then pulls full stats and a first-3-seconds frame strip for the top ones.
 Writes <out>/report.md, <out>/data.json and <out>/frames/<id>.jpg (frames at 0.3 s, 1.5 s, 3.0 s).
-Audio column: the song YouTube recognised (artist - track) plus description lines that name music or a sound.
+Audio column: the sound the Shorts player credits ("Original Sound" or a library song), the song YouTube recognised, and description lines about music.
 Requests are spaced (--sleep-requests) so YouTube does not answer 429.
 
 usage: python competitors.py "kai cenat gta 6" --creator "Kai Cenat" --out research/2026-11-19_kai-gta6 [--top 12]
@@ -39,11 +39,26 @@ def full(url):
         return {}
 
 
-def audio(d):
-    """What the Short sounds like: YouTube's recognised song, else description lines about music/sound."""
+def sound(vid):
+    """The sound the Shorts player credits ("Original Sound" or a library song), read from the Short's page."""
+    import time, urllib.request
+    time.sleep(1.5)
+    req = urllib.request.Request(f"https://www.youtube.com/shorts/{vid}",
+                                 headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en-US"})
+    try:
+        html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+    except OSError:
+        return None
+    m = re.search(r'"soundAttributionTitle":\{"content":"((?:[^"\\]|\\.)*)"', html)
+    return json.loads(f'"{m.group(1)}"') if m else None
+
+
+def audio(d, vid=None):
+    """What the Short sounds like: the player's sound credit, YouTube's recognised song, description lines about music."""
     song = " - ".join(x for x in (d.get("artist"), d.get("track")) if x)
     lines = [l.strip() for l in (d.get("description") or "").splitlines() if MUSIC.search(l)]
-    return "; ".join(([song] if song else []) + lines[:2])[:140] or None
+    credit = sound(vid) if vid else None
+    return "; ".join(([f"sound: {credit}"] if credit else []) + ([song] if song else []) + lines[:2])[:140] or None
 
 
 def first_seconds(vid, frames):
@@ -144,7 +159,7 @@ def main():
                   "uploaded": datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else d.get("upload_date"),
                   "age_h": age_h, "views_per_h": round(s["views"] / age_h) if age_h else None,
                   "followers": d.get("channel_follower_count"), "hashtags": sorted(set(re.findall(r"#\w+", (d.get("description") or "") + " " + (d.get("title") or "")))),
-                  "description": (d.get("description") or "")[:300], "audio": audio(d), "frames": first_seconds(s["id"], frames),
+                  "description": (d.get("description") or "")[:300], "audio": audio(d, s["id"]), "frames": first_seconds(s["id"], frames),
                   "mid": mid_frame(s["id"], (d.get("duration") or 20) / 2, frames),
                   "thumb": thumbnail(d.get("thumbnail"), s["id"], frames)})
         for r in rows:
