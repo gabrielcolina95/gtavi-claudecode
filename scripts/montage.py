@@ -23,6 +23,8 @@ Per-game headings instead: "top"/"bottom" get "head": {"name": "GTA V", "note": 
 (mark: check, x, same, diff); each panel then gets a text band above it; "pop": false skips the pop-in animation.
 Title card: {"layout": "intro", "src": ..., "start": ..., "end": ..., "text": "line 1\nline *2*"} (clip blurred behind).
 "title" at the top level is optional (kept on top for the whole clip).
+"transition": "zoom" at the top level: zoom-punch + flash between segments (the title card flies out into the first one);
+a segment with "transition": false gets a plain cut. "eq" on a stack panel (e.g. "gamma=1.5") lifts a dark clip.
 """
 import json, re, sys
 from pathlib import Path
@@ -124,7 +126,8 @@ def segment(seg, i, work):
             s = seg[key]; sw, sh = size(s["src"])
             cw, ch, cx, cy = window(s, sw, sh, W / PH, 1.0)
             parts.append((s["src"], s["start"], s["start"] + dur))
-            fg += f"[{k}:v]setpts=PTS-STARTPTS[p{k}];{blurs(s, sw, sh, f'p{k}')}[p{k}]crop={cw}:{ch}:{cx}:{cy},scale={W}:{PH},setsar=1[q{k}];"
+            eq = f"eq={s['eq']}," if s.get("eq") else ""   # e.g. "brightness=0.05:gamma=1.5" to lift a night clip
+            fg += f"[{k}:v]setpts=PTS-STARTPTS[p{k}];{blurs(s, sw, sh, f'p{k}')}[p{k}]crop={cw}:{ch}:{cx}:{cy},scale={W}:{PH},{eq}setsar=1[q{k}];"
         fg += (f"color=black:s={W}x{H}:r=30:d={dur:.2f}[bg];[bg][q0]overlay=0:{PY[0]}:shortest=1[t];"
                f"[t][q1]overlay=0:{PY[1]}:shortest=1,fps=30,setsar=1[v]")
         encode(parts, fg, out, dur)
@@ -177,7 +180,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for seg, (_, dur, info) in zip(spec["segments"], segs):
         if seg.get("layout") == "intro":
             body = "\\N".join(txt(line) for line in seg.get("text", "").split("\n"))
-            ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{H // 2}){pop()}}}{body}")
+            # with a transition the title flies at the camera and fades as the cut zooms in
+            out = rf"\t({int(dur * 1000) - 220},{int(dur * 1000)},\fscx260\fscy260\alpha&HFF&)" if spec.get("transition") else ""
+            ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{H // 2}){pop()}{out}}}{body}")
         for j, key in enumerate(("top", "bottom")):
             h = seg[key].get("head") if isinstance(seg.get(key), dict) else None
             if not h or "bands" not in info:
@@ -209,6 +214,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return hdr + "\n".join(ev) + "\n", total
 
 
+def transition(spec, segs):
+    """Zoom-punch cut at every segment boundary: the outgoing clip zooms in, a white flash and a short blur hide the
+    cut, the incoming clip starts zoomed and settles. The cut after an intro card hits harder. Lengths stay the same."""
+    cuts, off, S = [], 0.0, spec["segments"]
+    for i, (_, dur, _) in enumerate(segs[:-1]):
+        off += dur
+        if S[i + 1].get("transition", True):     # "transition": false on a segment = plain cut into it
+            cuts.append((off, 0.45 if S[i].get("layout") == "intro" else 0.25))
+    if not cuts:
+        return ""
+    zoom = "+".join(f"{k}*(between(it,{c - 0.18:.3f},{c:.3f})*pow((it-{c - 0.18:.3f})/0.18,2)"
+                    f"+between(it,{c:.3f},{c + 0.3:.3f})*pow(1-(it-{c:.3f})/0.3,2))" for c, k in cuts)
+    flash = "+".join(f"0.45*max(0,1-abs(t-{c:.3f})/0.1)" for c, _ in cuts)
+    blur = "+".join(f"between(t,{c - 0.07:.3f},{c + 0.1:.3f})" for c, _ in cuts)
+    return (f"zoompan=z='1+{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps=30,"
+            f"eq=brightness='{flash}':eval=frame,gblur=sigma=10:enable='{blur}',")
+
+
 def main():
     spec_path, out = Path(sys.argv[1]), Path(sys.argv[2])
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -221,9 +244,10 @@ def main():
     a, total = ass(spec, segs)
     sub = work / "text.ass"; sub.write_text(a, encoding="utf-8")
     subp = str(sub.resolve()).replace("\\", "/").replace(":", "\\:")
+    vf = (transition(spec, segs) if spec.get("transition") else "") + f"subtitles='{subp}'"
     # always silent: a licensed sound is added in the app when uploading
     cmd = [tool("ffmpeg"), "-y", "-v", "error", "-i", str(joined), "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-           "-vf", f"subtitles='{subp}'", "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+           "-vf", vf, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
            "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", f"{total:.2f}", str(out)]
     run(cmd)
     print(f"{out}  ({total:.1f} s)")
