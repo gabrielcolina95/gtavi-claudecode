@@ -2,7 +2,7 @@
 
 Each segment crops a 4:5 window of the source (game only), shows it in the middle of a 1080x1920 frame over a
 blurred copy, and gets its own captions and an optional arrow. A title stays on top the whole clip.
-Words between *asterisks* turn red. Output is silent on purpose (add a licensed sound in the app when uploading).
+Words between *asterisks* turn red. Silent unless the spec gives "voice" and/or "music" (see audio()).
 Layouts per segment: "window" (default, 4:5 window over a blurred copy), "fill" (full-screen 9:16 crop: use with clean
 sources), "stack" (two sources, e.g. GTA V on top and GTA VI below, with "top"/"bottom" sub-specs and "labels").
 
@@ -34,6 +34,8 @@ from common import ffprobe, run, tool
 W, H = 1080, 1920
 FW, FH = 1080, 1350            # foreground 4:5
 FY = (H - FH) // 2             # foreground top
+INTRO_X = (270, 810)           # title card "versus": centers of the left and right names / logos
+INTRO_VS_Y, INTRO_LOGO_Y, INTRO_LOGO_H = 960, 1060, 300
 # mark drawings, centered on their position: circle, "=", "crossed =", check and x
 CIRCLE = "m 58 0 b 90 0 116 26 116 58 b 116 90 90 116 58 116 b 26 116 0 90 0 58 b 0 26 26 0 58 0"
 EQUAL = "m 0 0 l 64 0 l 64 16 l 0 16 m 0 32 l 64 32 l 64 48 l 0 48"
@@ -114,7 +116,14 @@ def segment(seg, i, work):
         dur = seg["end"] - seg["start"]
         fg = (f"[0:v]setpts=PTS-STARTPTS,crop={cw}:{ch}:{cx}:{cy},scale={W}:{H},boxblur=10:2,"
               f"eq=brightness=-0.2,fps=30,setsar=1[v]")
-        encode([(seg["src"], seg["start"], seg["end"])], fg, out, dur)
+        inputs = [(seg["src"], seg["start"], seg["end"])]
+        # "logos": [left, right] under the two names of "versus"; they fade in and fade out with the title
+        for k, logo in enumerate(seg.get("logos", [])):
+            inputs.append((logo, None, None))
+            fg = fg[:-3] + (f"[i{k}];[{k + 1}:v]scale=-2:{INTRO_LOGO_H},format=rgba,fade=t=in:st=0.1:d=0.25:alpha=1,"
+                            f"fade=t=out:st={dur - 0.22:.2f}:d=0.22:alpha=1[g{k}];"
+                            f"[i{k}][g{k}]overlay={INTRO_X[k]}-w/2:{INTRO_LOGO_Y}:shortest=1[v]")
+        encode(inputs, fg, out, dur)
         return out, dur, {"cap_y": H // 2}
     if layout == "stack":
         heads = "head" in seg["top"] or "head" in seg["bottom"]
@@ -180,6 +189,9 @@ Style: Note,Arial Black,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+    if spec.get("font"):  # e.g. "Anton" (heavy condensed caps, what most competitors use); drawings keep Arial
+        k = spec.get("font_scale", 1.0)   # condensed fonts look small at Arial Black sizes
+        hdr = re.sub(r"Arial Black,(\d+)", lambda m: f"{spec['font']},{round(int(m.group(1)) * k)}", hdr)
     ev, off = [], 0.0
     total = sum(d for _, d, _ in segs)
     if spec.get("title"):  # optional: a title kept on top for the whole clip
@@ -189,7 +201,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             body = "\\N".join(txt(line) for line in seg.get("text", "").split("\n"))
             # with a transition the title flies at the camera and fades as the cut zooms in
             out = rf"\t({int(dur * 1000) - 220},{int(dur * 1000)},\fscx260\fscy260\alpha&HFF&)" if spec.get("transition") else ""
-            ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{H // 2}){pop()}{out}}}{body}")
+            vs = seg.get("versus")   # ["GTA V", "GTA VI"]: two names with a red VS between, logos below (see segment())
+            y = (INTRO_VS_Y - 330) if vs else H // 2
+            ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{y}){pop()}{out}}}{body}")
+            if vs:
+                for x, name in ((INTRO_X[0], vs[0]), (W // 2, "*VS*"), (INTRO_X[1], vs[1])):
+                    ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({x},{INTRO_VS_Y}){pop()}{out}}}{txt(name)}")
         for j, key in enumerate(("top", "bottom")):
             h = seg[key].get("head") if isinstance(seg.get(key), dict) else None
             if not h or "bands" not in info:
@@ -239,6 +256,34 @@ def transition(spec, segs):
             f"eq=brightness='{flash}':eval=frame,gblur=sigma=10:enable='{blur}',")
 
 
+def audio(spec, total):
+    """Extra ffmpeg inputs and the audio graph ending in [ao].
+    "voice": [[at_seconds, "line.wav"], ...] stock-TTS narration lines placed on the timeline.
+    "music": {"src": "track.mp3", "start": 44.3, "volume": 0.35} a licensed track cut to fit, faded in/out, ducked under
+    the voice. Neither given: silent track (a licensed sound is added in the app when uploading)."""
+    voice, music = spec.get("voice", []), spec.get("music")
+    if not voice and not music:
+        return ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"], "[1:a]anull[ao]"
+    ins, parts, n = [], [], 1
+    if music:
+        ins += ["-ss", str(music.get("start", 0)), "-t", f"{total:.2f}", "-i", music["src"]]
+        parts.append(f"[{n}:a]aresample=48000,volume={music.get('volume', 0.35)},afade=t=in:d=0.3,"
+                     f"afade=t=out:st={total - 1.2:.2f}:d=1.2[m]"); n += 1
+    for at, f in voice:
+        ins += ["-i", f]
+        ms = int(at * 1000)
+        parts.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{n}]"); n += 1
+    nv = len(voice)
+    if nv:
+        parts.append("".join(f"[v{k}]" for k in range(n - nv, n)) + f"amix=inputs={nv}:normalize=0,apad=whole_dur={total:.2f}[vx]")
+    if music and nv:   # duck the music while the voice talks
+        parts += ["[vx]asplit[va][vs]", "[m][vs]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=350[md]",
+                  "[md][va]amix=inputs=2:normalize=0[mx]"]
+    last = "[mx]" if music and nv else ("[m]" if music else "[vx]")
+    parts.append(f"{last}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[ao]")
+    return ins, ";".join(parts)
+
+
 def main():
     spec_path, out = Path(sys.argv[1]), Path(sys.argv[2])
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -251,11 +296,12 @@ def main():
     a, total = ass(spec, segs)
     sub = work / "text.ass"; sub.write_text(a, encoding="utf-8")
     subp = str(sub.resolve()).replace("\\", "/").replace(":", "\\:")
-    vf = (transition(spec, segs) if spec.get("transition") else "") + f"subtitles='{subp}'"
-    # always silent: a licensed sound is added in the app when uploading
-    cmd = [tool("ffmpeg"), "-y", "-v", "error", "-i", str(joined), "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-           "-vf", vf, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-           "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", f"{total:.2f}", str(out)]
+    fonts = (":fontsdir='" + str(Path(spec["fontsdir"]).resolve()).replace("\\", "/").replace(":", "\\:") + "'") if spec.get("fontsdir") else ""
+    vf = (transition(spec, segs) if spec.get("transition") else "") + f"subtitles='{subp}'{fonts}"
+    ins, af = audio(spec, total)
+    cmd = [tool("ffmpeg"), "-y", "-v", "error", "-i", str(joined)] + ins + [
+           "-filter_complex", f"[0:v]{vf}[vo];{af}", "-map", "[vo]", "-map", "[ao]", "-c:v", "libx264", "-preset", "medium",
+           "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", str(out)]
     run(cmd)
     print(f"{out}  ({total:.1f} s)")
 
