@@ -22,6 +22,6 @@ Best and worst post, one lesson written as a rule. Append to `learning.md`. Pick
 
 ## Weekly
 
-Top 3 and bottom 3 posts, median views by pillar, by time slot and by platform. Double down on what is above median. Rework or cut what stayed below median for a full week. Pick next week's tests. Update the customized `playbook.md` with what changed. Send the human a short summary.
+Top 3 and bottom 3 posts, median views by pillar, by time slot and by platform. Study the top clippers of each active campaign (their list, or the human's screenshot) and 3 to 5 bigger pages: first 3 seconds, hook, length, posting time. Write what they do better as a rule in `learning.md`. Double down on what is above median. Rework or cut what stayed below median for a full week. Pick next week's tests. Update the customized `playbook.md` with what changed. Send the human a short summary.
 
 Late-night reads: say what is still missing instead of filling it in.

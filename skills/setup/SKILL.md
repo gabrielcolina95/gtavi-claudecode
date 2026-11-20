@@ -9,7 +9,9 @@ Do the work yourself. Ask the human only what is listed here.
 
 ## 1. Install tools (no questions)
 
-Check each with `ffmpeg -version`, `yt-dlp --version`, `python -c "import faster_whisper, numpy"`. Install only what is missing:
+Check each with `ffmpeg -version`, `yt-dlp --version`, `deno --version`, `python -c "import faster_whisper, numpy"`. Install only what is missing:
+
+- deno (the JavaScript runtime yt-dlp uses for YouTube; without it YouTube only offers HLS formats and section downloads hang or fail). Windows: `winget install --id DenoLand.Deno -e --source winget`. macOS: `brew install deno`. Linux: `curl -fsSL https://deno.land/install.sh | sh`
 
 - ffmpeg. Windows: `winget install --id Gyan.FFmpeg -e --source winget`. macOS: `brew install ffmpeg`. Linux: `sudo apt install -y ffmpeg`
 - Python packages, all systems: `python -m pip install -U -r "${CLAUDE_PLUGIN_ROOT}/requirements.txt"` (faster-whisper, numpy, requests and a fresh yt-dlp; the scripts prefer the pip yt-dlp, because an old yt-dlp gets HTTP 403 from YouTube)
@@ -37,7 +39,7 @@ List the folder you will create and the files in it, then ask for a single "yes"
   `post_id,date,time,platform,pillar,format,hook,length_sec,credit,views_12h,views_24h,views_72h,likes,reposts_or_shares,replies_or_comments,saves_or_bookmarks,followers_at_read,test_name,notes`
 - `learning.md` with headings Wins, Losses, Current Rules
 - `takedowns.md`
-- `campaigns.md` (title line and an empty table: name, platform, rate per 1K views, budget left, rules, link, checked on)
+- `campaigns.md` (title line and an empty table: name, platform, rate per 1K views, budget left, thresholds, payout history, rules, link, checked on; each joined campaign later gets its own `## <name>` section with its rules)
 - `payouts.csv` with header `date,campaign,platform,post_url,views,rate_per_1k,est_payout,status` (managed by `scripts/payouts.py`)
 - folders `media/official`, `media/raw`, `media/edits`
 

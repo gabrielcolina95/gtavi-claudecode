@@ -21,5 +21,6 @@ After running:
 
 1. Output is an mp4 in `media/edits`. Check it is 1080x1920, the hook shows in the first 2 seconds, captions are readable. No credit text is burned into the video; the poster credits the creator in the post.
 2. Run `rule-check` on it. Fix and re-cut until it passes.
-3. Trim 7 to 30 seconds for most clips. End on the payoff.
+3. Length: 35 to 45 seconds by default (`--start`/`--end` to adjust), which is what campaigns reward and often require. A campaign's own `min_seconds`/`max_seconds` in `campaigns.md` wins. Go shorter (15 to 30 s) only for a single quick gag on the human's own page. Open on action or speech, never dead air, and end on the payoff.
 4. Show the human the file, and the caption text, and ask for "yes". Do not upload anything.
+5. Tell the human to post the same clip on every platform the campaign accepts (or every platform the page uses), each with that platform's caption, and to submit every post link to the campaign.

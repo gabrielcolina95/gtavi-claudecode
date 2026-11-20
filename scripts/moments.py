@@ -4,7 +4,7 @@ Signals per second: loudness spikes, YouTube "most replayed" heatmap, live-chat 
 (YouTube VOD chat replay or a TwitchDownloader chat.json) and hype words in the transcript.
 Writes jobs/<id>/candidates.md + candidates.json.
 
-usage: python moments.py <url-or-file> [--top 8] [--min 15] [--max 40] [--chat chat.json] [--max-minutes 90]
+usage: python moments.py <url-or-file> [--top 8] [--min 35] [--max 45] [--chat chat.json] [--max-minutes 90]
 """
 import argparse, json, math, re, sys, wave
 from pathlib import Path
@@ -114,7 +114,7 @@ def smooth(a, k):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src"); ap.add_argument("--top", type=int, default=8)
-    ap.add_argument("--min", type=float, default=15); ap.add_argument("--max", type=float, default=40)
+    ap.add_argument("--min", type=float, default=35); ap.add_argument("--max", type=float, default=45)  # 35-45 s: what campaigns reward and often require
     ap.add_argument("--chat"); ap.add_argument("--max-minutes", type=int, default=90)
     a = ap.parse_args()
     d = job_dir(a.src)

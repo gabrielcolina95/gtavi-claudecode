@@ -1,8 +1,10 @@
 """Pre-post check of a finished clip.
 
-usage: python check.py <clip.mp4> [--campaign campaigns.md] [--caption "text"]
+usage: python check.py <clip.mp4> [--campaign campaigns.md] [--name "Kai Cenat"] [--caption "text"]
 Reads clip_<n>.json (written by cut.py) next to the clip if present. Exit code 1 on any FAIL.
 campaigns.md lines understood: min_seconds: 15 / max_seconds: 60 / required_hashtags: #a #b / required_mention: @x
+--name reads those lines only from that campaign's section (a heading containing the name, up to the next
+heading of the same or higher level), so one campaign's rules never leak into another's.
 """
 import argparse, re, sys
 from pathlib import Path
@@ -13,11 +15,24 @@ BANNED = ["leak", "leaked build", "play early", "early access download", "free d
           "mod menu", "money glitch", "afk bot"]
 
 
-def parse_campaign(path):
+def campaign_section(txt, name):
+    lines = txt.splitlines()
+    for i, ln in enumerate(lines):
+        h = re.match(r"(#+)\s", ln)
+        if h and name.lower() in ln.lower():
+            end = next((j for j in range(i + 1, len(lines))
+                        if (m := re.match(r"(#+)\s", lines[j])) and len(m.group(1)) <= len(h.group(1))), len(lines))
+            return "\n".join(lines[i:end])
+    sys.exit(f"no heading containing '{name}' in the campaigns file: add a '## {name}' section with its rule lines")
+
+
+def parse_campaign(path, name=None):
     rules = {"min": 7.0, "max": 60.0, "tags": [], "mention": None}
     if not path or not Path(path).exists():
         return rules, False
     txt = Path(path).read_text(encoding="utf-8", errors="replace")
+    if name:
+        txt = campaign_section(txt, name)
     m = re.search(r"min_seconds:\s*(\d+(?:\.\d+)?)", txt, re.I)
     if m: rules["min"] = float(m.group(1))
     m = re.search(r"max_seconds:\s*(\d+(?:\.\d+)?)", txt, re.I)
@@ -43,7 +58,7 @@ def banned_in(text):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("clip"); ap.add_argument("--campaign"); ap.add_argument("--caption", default="")
+    ap.add_argument("clip"); ap.add_argument("--campaign"); ap.add_argument("--name"); ap.add_argument("--caption", default="")
     a = ap.parse_args()
     clip = Path(a.clip)
     res = []  # (name, ok, detail)
@@ -55,7 +70,7 @@ def main():
         sys.exit(f"FAIL file not found: {clip}")
     side = clip.with_suffix(".json")
     meta = load_json(side) if side.exists() else {}
-    rules, have_campaign = parse_campaign(a.campaign)
+    rules, have_campaign = parse_campaign(a.campaign, a.name)
     p = ffprobe(clip)
     streams = p.get("streams", [])
     v = next((s for s in streams if s.get("codec_type") == "video"), None)

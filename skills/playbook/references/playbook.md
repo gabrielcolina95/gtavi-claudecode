@@ -33,6 +33,7 @@ Don't start posting until I've answered 1 to 4.
 - **Profile picture:** a simple logo or icon that reads at small size (a letter mark, a neon palm, a stylized map pin). Don't use Rockstar's logo or official key art as the avatar; it can read as official.
 - **Banner:** clean neon or sunset vibe with the page name and one line on what we post. Make it ourselves.
 - **Instagram:** switch to a Professional account (Business or Creator). Buffer can only auto-publish Reels to Business or Creator accounts; personal accounts get reminder notifications instead.
+- **Warm up new accounts (24 to 48 hours) before the first post:** set up the profile, then use it like a normal viewer: watch, like and follow GTA 6 and gaming content, leave a few real comments. A brand-new account that posts clips in its first hour looks like spam to the platform and gets little reach.
 - **Pinned post:** pin the best performing post or a "what this page is" post. Refresh it after launch.
 - **Faceless voice:** hype but clean. Short, punchy headlines. Sentence case. One emoji max, used as an accent (🌴 ⏳ 👀 🎥). Write "GTA 6" (most searched form). Never clickbait something the post doesn't deliver.
 
@@ -57,7 +58,7 @@ Suggested daily slots for X (adjust to my time zone and audience):
 5. Early evening: spotlight or second clip
 6. Night: countdown or daily recap
 
-Instagram, TikTok and Shorts: 1 to 2 edited vertical clips a day, at the times the data says work (start with late morning and early evening).
+Instagram, TikTok and Shorts: 1 to 2 edited vertical clips a day, at the times the data says work (start with late morning and early evening). Post every clip on every platform the page (or the campaign) uses, each with that platform's caption: one edit, several chances to hit.
 
 Quality beats volume. Skip a slot rather than post something weak or unverified.
 
@@ -105,7 +106,7 @@ Tools:
 Make it ours (every clip):
 
 1. **Hook in the first second:** on-screen text that says why to keep watching ("THE HIDDEN CAR NOBODY FOUND", "HOW TO GET MONEY FAST", "this NPC reaction 💀"). Use the `hook-writer` skill.
-2. **Tight trim:** 7 to 30 seconds for most clips. Cut dead air at the start. End on the payoff.
+2. **Tight trim:** 35 to 45 seconds by default (campaigns reward it and often set a minimum; their own limits win). 15 to 30 seconds only for a single quick gag on our own page. Cut dead air at the start. End on the payoff.
 3. **Captions:** burned in, large, centered in the safe area, high contrast. Many people watch muted.
 4. **Add value:** a tip, a label, a short voiceover or text commentary, a then-vs-now split, or a compilation with our own framing. Instagram says it removes accounts from recommendations if they mostly repost others' content without enhancing it in a material way, and it doesn't count a watermark, border or credit alone as enough. Plain reposts get buried.
 5. **No spoilers in the hook or thumbnail** for story moments in launch week. Label story clips "SPOILER" in the caption.
@@ -115,8 +116,8 @@ Specs (check current limits, they change):
 
 | Platform | Aspect ratio | Resolution | Length notes |
 | --- | --- | --- | --- |
-| Instagram Reels | 9:16 | 1080x1920 | Keep under 3 minutes; Instagram says longer Reels aren't recommended to new audiences. 7 to 30s is our default. |
-| TikTok | 9:16 | 1080x1920 | Up to 3 minutes. Short wins for clips; 7 to 30s default. |
+| Instagram Reels | 9:16 | 1080x1920 | Keep under 3 minutes; Instagram says longer Reels aren't recommended to new audiences. 35 to 45s is our default. |
+| TikTok | 9:16 | 1080x1920 | Up to 3 minutes. 35 to 45s default. |
 | YouTube Shorts | 9:16 (or 1:1) | 1080x1920 | Up to 3 minutes. |
 | X | 16:9 or 9:16 | 1080p | Non-Premium accounts can upload up to 140 seconds. Landscape trailer clips are fine natively on X. |
 | Threads | 9:16 recommended | 1080p | Up to 5 minutes. |
@@ -262,7 +263,7 @@ Rules:
 4. **Daily review (evening):** best and worst post, one lesson written as a rule ("HOW TO posts with 3 steps beat 5 steps").
 5. **Weekly review:** top 3 and bottom 3 posts, median views by pillar, by time slot and by platform. Double down on what's above median. Cut or rework what's been below median for a full week. Pick next week's tests.
 6. Write every lesson into `learning.md` under Wins, Losses and Current Rules so you don't repeat mistakes.
-7. Study 3 to 5 bigger pages in the niche weekly: which formats, hooks and times win for them. Copy formats, never wording.
+7. Study 3 to 5 bigger pages in the niche weekly, and the top clippers of every campaign we are in: their first 3 seconds, hooks, length and posting times. Copy formats, never wording.
 
 Early lessons from a real page to start from (test them, don't treat them as law): official trailer clips beat number-only text posts; countdown posts are the cheapest reliable format in the niche; credited creator clips and HOW TO utility posts pull saves and shares; emotional era-ending one-liners pull big like ratios.
 
@@ -305,13 +306,13 @@ Early lessons from a real page to start from (test them, don't treat them as law
 
 ## 17. First 7-day kickoff checklist
 
-**Day 1:** Ask the setup questions. Set up name, handle, bio, avatar and banner on every platform. Switch Instagram to Professional. Connect all channels to Buffer. Create the folder structure.
+**Day 1:** Ask the setup questions. Set up name, handle, bio, avatar and banner on every platform. Switch Instagram to Professional. Connect all channels to Buffer. Create the folder structure. Start warming up every new account (24 to 48 hours of normal use, no posts).
 
 **Day 2:** Build `facts.md` from official sources only. Build `watchlist.md` (official accounts, 20+ creators and streamers, subreddits). Study 3 to 5 bigger pages and note their best formats.
 
 **Day 3:** Write 15 drafts in `idea-bank.md` across all pillars. Make a caption style, hook text style and clip template. Edit the first 3 vertical clips.
 
-**Day 4:** Start posting at the daily mix. Log every post. Start the engagement routine.
+**Day 4:** Start posting at the daily mix (accounts are warmed up by now). Log every post. Start the engagement routine.
 
 **Day 5:** First 24h metric reads. Run the first one-variable test. Turn comment questions into HOW TO drafts.
 

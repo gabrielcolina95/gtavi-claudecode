@@ -7,9 +7,9 @@ description: Check a finished clip against technical specs, campaign rules and b
 
 Run:
 
-`python "${CLAUDE_PLUGIN_ROOT}/scripts/check.py" <clip.mp4> --campaign campaigns.md`
+`python "${CLAUDE_PLUGIN_ROOT}/scripts/check.py" <clip.mp4> --campaign campaigns.md --name "<campaign>" --caption "<caption text>"`
 
-It checks: length, 1080x1920, audio present, the campaign's rules from `campaigns.md`, and banned content (leaks, "play early", piracy).
+It checks: length, 1080x1920, audio present, the campaign's rules from its `## <campaign>` section in `campaigns.md` (length, required hashtags and mention, checked against the caption), and banned content (leaks, "play early", piracy). Always pass `--name` for a campaign clip; without it the first rule lines in the file apply to every campaign. For a clip on the human's own page, leave out `--campaign` and `--name`.
 
 Then:
 

@@ -1,0 +1,136 @@
+"""Competitor study: who is posting Shorts of a creator right now, and what do their best ones look like?
+
+Finds clip channels through YouTube search (this week's uploads), reads each channel's Shorts tab, keeps
+Shorts whose title names the creator, then pulls full stats and a first-3-seconds frame strip for the top ones.
+Writes <out>/report.md, <out>/data.json and <out>/frames/<id>.jpg (frames at 0.3 s, 1.5 s, 3.0 s).
+
+usage: python competitors.py "kai cenat gta 6" --creator "Kai Cenat" --out research/2026-11-19_kai-gta6 [--top 12]
+"""
+import argparse, json, re, statistics, sys
+from datetime import datetime, timezone
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+from common import run, save_json, tool, ytdlp_base
+
+WEEK = "&sp=EgIIAw%253D%253D"  # YouTube search filter: uploaded this week
+
+
+def norm(s):
+    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+
+def flat(url, n):
+    r = run(ytdlp_base() + ["-J", "--flat-playlist", "--playlist-end", str(n), url], check=False, capture=True)
+    try:
+        return json.loads(r.stdout).get("entries") or []
+    except (json.JSONDecodeError, AttributeError):
+        return []
+
+
+def full(url):
+    r = run(ytdlp_base() + ["-J", "--skip-download", url], check=False, capture=True)
+    try:
+        return json.loads(r.stdout)
+    except json.JSONDecodeError:
+        return {}
+
+
+def first_seconds(vid, frames):
+    clip = frames / f"{vid}.mp4"
+    run(ytdlp_base() + ["-f", "bv*[height<=720][vcodec^=avc1]/bv*[height<=720]/bv*/b", "--download-sections", "*0-3.5", "--force-overwrites",
+                        "-o", str(clip), f"https://www.youtube.com/shorts/{vid}"], check=False, capture=True)
+    if not clip.exists():
+        return None
+    out = frames / f"{vid}.jpg"
+    run([tool("ffmpeg"), "-v", "error", "-y", "-i", str(clip), "-vf",
+         "select='eq(n\\,9)+eq(n\\,45)+eq(n\\,90)',scale=240:-2,tile=3x1", "-frames:v", "1", "-vsync", "0", str(out)],
+        check=False)
+    clip.unlink(missing_ok=True)
+    return out.name if out.exists() else None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("query")
+    ap.add_argument("--creator", required=True, help="name the Shorts titles must contain")
+    ap.add_argument("--official", action="append", default=[], help="the creator's own channel names to skip")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--top", type=int, default=12)
+    ap.add_argument("--per-channel", type=int, default=30)
+    ap.add_argument("--max-age-h", type=float, default=168, help="skip Shorts older than this (default: one week)")
+    a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    out = Path(a.out); frames = out / "frames"; frames.mkdir(parents=True, exist_ok=True)
+    keys = {norm(a.creator)} | {norm(w) for w in a.creator.split() if len(w) >= 4}
+    own = {norm(a.creator)} | {norm(o) for o in a.official}
+
+    # 1. channels posting about the creator this week
+    chans = {}
+    for q in (a.query, a.query + " shorts", a.query + " clips"):
+        for e in flat("https://www.youtube.com/results?search_query=" + q.replace(" ", "+") + WEEK, 40):
+            ch, url = e.get("channel") or e.get("uploader"), e.get("channel_url") or e.get("url") or ""
+            if not ch or norm(ch) in own or norm(ch).startswith(norm(a.creator)):
+                continue
+            if "/channel/" in url or "/@" in url:
+                chans.setdefault(ch, url.split("?")[0])
+    print(f"{len(chans)} candidate channels")
+
+    # 2. each channel's Shorts that name the creator
+    rows, shorts = [], []
+    for ch, url in chans.items():
+        es = [e for e in flat(url.rstrip("/") + "/shorts", a.per_channel) if any(k in norm(e.get("title")) for k in keys)]
+        if not es:
+            continue
+        views = [e.get("view_count") or 0 for e in es]
+        rows.append({"channel": ch, "url": url, "matching_shorts": len(es), "median_views": int(statistics.median(views)),
+                     "max_views": max(views), "total_views": sum(views)})
+        shorts += [{"id": e["id"], "channel": ch, "title": e.get("title"), "views": e.get("view_count") or 0} for e in es]
+    rows.sort(key=lambda r: -r["total_views"])
+    shorts.sort(key=lambda s: -s["views"])
+    print(f"{len(rows)} channels with matching Shorts, {len(shorts)} Shorts")
+
+    # 3. details + first 3 seconds of the top Shorts
+    now = datetime.now(timezone.utc)
+    top, old = [], 0
+    for s in shorts:
+        if len(top) >= a.top:
+            break
+        d = full(f"https://www.youtube.com/shorts/{s['id']}")
+        ts = d.get("timestamp")
+        age_h = round((now.timestamp() - ts) / 3600, 1) if ts else None
+        if age_h is not None and age_h > a.max_age_h:
+            old += 1
+            continue
+        s.update({"duration": d.get("duration"), "likes": d.get("like_count"), "comments": d.get("comment_count"),
+                  "uploaded": datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if ts else d.get("upload_date"),
+                  "age_h": age_h, "views_per_h": round(s["views"] / age_h) if age_h else None,
+                  "followers": d.get("channel_follower_count"), "hashtags": sorted(set(re.findall(r"#\w+", (d.get("description") or "") + " " + (d.get("title") or "")))),
+                  "description": (d.get("description") or "")[:300], "frames": first_seconds(s["id"], frames)})
+        for r in rows:
+            if r["channel"] == s["channel"] and s["followers"]:
+                r["followers"] = s["followers"]
+        top.append(s)
+        print(f"  {s['views']:>10,}  {s['channel'][:24]:24} {s['title'][:60]}")
+
+    print(f"skipped {old} Shorts older than {a.max_age_h:g} h")
+    save_json(out / "data.json", {"query": a.query, "creator": a.creator, "run_at": now.isoformat(), "max_age_h": a.max_age_h,
+                                  "skipped_old": old, "channels": rows, "top_shorts": top})
+    L = [f"# Competitors: {a.creator} ({a.query})", "", f"Run {now:%Y-%m-%d %H:%M} UTC. YouTube only; TikTok and Instagram not covered. "
+         f"Top Shorts limited to the last {a.max_age_h:g} h ({old} older ones skipped); the channel table counts all their matching Shorts.", "",
+         "## Channels", "", "| channel | followers | matching Shorts | median views | max views | total views |", "|---|---|---|---|---|---|"]
+    for r in rows:
+        L.append(f"| [{r['channel']}]({r['url']}) | {r.get('followers') or '?':,} | {r['matching_shorts']} | {r['median_views']:,} | {r['max_views']:,} | {r['total_views']:,} |"
+                 if isinstance(r.get("followers"), int) else
+                 f"| [{r['channel']}]({r['url']}) | ? | {r['matching_shorts']} | {r['median_views']:,} | {r['max_views']:,} | {r['total_views']:,} |")
+    L += ["", "## Top Shorts", "", "| views | views/h | length | age h | channel | title | hashtags | first 3 s |", "|---|---|---|---|---|---|---|---|"]
+    for s in top:
+        L.append(f"| {s['views']:,} | {s['views_per_h'] or '?'} | {s['duration'] or '?'} s | {s['age_h'] or '?'} | {s['channel']} | "
+                 f"[{s['title']}](https://www.youtube.com/shorts/{s['id']}) | {' '.join(s['hashtags'][:6])} | "
+                 + (f"![](frames/{s['frames']})" if s["frames"] else "-") + " |")
+    L += ["", "## Findings", "", "(written after looking at the frames: hooks, first 3 seconds, layout, length, captions, posting pattern)", ""]
+    (out / "report.md").write_text("\n".join(L), encoding="utf-8")
+    print(f"-> {out / 'report.md'}")
+
+
+if __name__ == "__main__":
+    main()

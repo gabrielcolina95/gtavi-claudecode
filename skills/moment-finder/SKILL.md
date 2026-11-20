@@ -9,7 +9,7 @@ Run:
 
 `python "${CLAUDE_PLUGIN_ROOT}/scripts/moments.py" <url-or-file> --top 8`
 
-It writes `jobs/<id>/candidates.md`. Signals used: transcript with word timestamps (faster-whisper), loudness spikes, the YouTube "most replayed" heatmap and live-chat spikes, when available. A missing signal is skipped, not faked.
+Windows are 35 to 45 s by default (`--min`/`--max` to change; use the campaign's own limits when it sets them). It writes `jobs/<id>/candidates.md`. Signals used: transcript with word timestamps (faster-whisper), loudness spikes, the YouTube "most replayed" heatmap and live-chat spikes, when available. A missing signal is skipped, not faked.
 
 Then:
 

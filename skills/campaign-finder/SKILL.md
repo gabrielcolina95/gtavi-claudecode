@@ -13,14 +13,23 @@ Read pages live. Do not rely on memory; payouts and budgets change daily.
 2. For each campaign that looks live, open its page and record:
    - name and creator or brand
    - platforms accepted
-   - rate per 1K views (and any cap per clip or per person)
-   - budget left or total budget
+   - rate per 1K views (and any cap per clip or per person), or "pool" when a fixed pot is split by views
+   - budget left or total budget, as a share left when the page shows both
+   - thresholds: minimum views per clip to count, total views needed to qualify (pools often ask 100K-750K+), minimum payout
+   - audience or language the campaign wants, when stated
+   - payout history: does the owner (the agency or creator page the campaign links to) show finished campaigns that paid out, or payout proof in its Discord? Write `paid before`, `unknown` or `complaints` (with where you saw them)
    - key rules: allowed source content, minimum length, required credit, hashtags, banned content, approval process
    - link
    - date checked
 3. Write or update a row per campaign in `campaigns.md`. If a value is not visible on the page, write `unknown`. Never estimate or invent a number.
-4. Rules that sit behind a login: tell the human which campaign and ask them to paste the rules text. Save it into `campaigns.md` under that campaign. Do not try to sign in, join, or accept terms for them.
+4. Rules that sit behind a login: tell the human which campaign and ask them to paste the rules text. Save it into `campaigns.md` under a `## <campaign name>` heading, with the machine-readable lines `check.py` uses (only the ones the rules state): `min_seconds: 35`, `max_seconds: 60`, `required_hashtags: #a #b`, `required_mention: @x`. Do not try to sign in, join, or accept terms for them.
 5. Skip any campaign that asks for leaks, "play early", piracy, GTA Online money or AFK bots, or fake accounts. Say why in one line.
-6. Report a short ranked list: campaign, rate, budget left, effort. No earnings promises: pay depends on approved views and each campaign's own rules.
+6. Rank what is left. Prefer, in this order:
+   - payout history `paid before` over `unknown`; drop `complaints` unless the human insists
+   - 20 to 75% of the budget left: under 20% can run dry before your views are approved; a budget still near 100% on a campaign older than a few days can mean clips are not getting approved, so check before investing time (new campaigns near 100% are fine)
+   - $2 to $3 per 1K views over $1, and rate campaigns over pools with a total-views threshold the human's accounts cannot reach yet
+   - low thresholds (views per clip, minimum payout) for new accounts
+   - language and audience that match the human's account
+7. Report a short ranked list: campaign, rate, budget left, payout history, thresholds, effort. No earnings promises: pay depends on approved views and each campaign's own rules.
 
 The human joins campaigns and submits clips. You prepare and check the clips.
