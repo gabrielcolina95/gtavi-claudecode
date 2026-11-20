@@ -121,7 +121,7 @@ def segment(seg, i, work):
         for k, logo in enumerate(seg.get("logos", [])):
             inputs.append((logo, None, None))
             fg = fg[:-3] + (f"[i{k}];[{k + 1}:v]scale=-2:{INTRO_LOGO_H},format=rgba,fade=t=in:st=0.1:d=0.25:alpha=1,"
-                            f"fade=t=out:st={dur - 0.22:.2f}:d=0.22:alpha=1[g{k}];"
+                            + ("" if seg.get("outro") else f"fade=t=out:st={dur - 0.22:.2f}:d=0.22:alpha=1,") + f"null[g{k}];"
                             f"[i{k}][g{k}]overlay={INTRO_X[k]}-w/2:{INTRO_LOGO_Y}:shortest=1[v]")
         encode(inputs, fg, out, dur)
         return out, dur, {"cap_y": H // 2}
@@ -200,7 +200,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if seg.get("layout") == "intro":
             body = "\\N".join(txt(line) for line in seg.get("text", "").split("\n"))
             # with a transition the title flies at the camera and fades as the cut zooms in
-            out = rf"\t({int(dur * 1000) - 220},{int(dur * 1000)},\fscx260\fscy260\alpha&HFF&)" if spec.get("transition") else ""
+            # "outro": true = closing card in the same format; it stays up instead of flying out
+            out = rf"\t({int(dur * 1000) - 220},{int(dur * 1000)},\fscx260\fscy260\alpha&HFF&)" if spec.get("transition") and not seg.get("outro") else ""
             vs = seg.get("versus")   # ["GTA V", "GTA VI"]: two names with a red VS between, logos below (see segment())
             y = (INTRO_VS_Y - 330) if vs else H // 2
             ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{y}){pop()}{out}}}{body}")
@@ -259,15 +260,16 @@ def transition(spec, segs):
 def audio(spec, total):
     """Extra ffmpeg inputs and the audio graph ending in [ao].
     "voice": [[at_seconds, "line.wav"], ...] stock-TTS narration lines placed on the timeline.
-    "music": {"src": "track.mp3", "start": 44.3, "volume": 0.35} a licensed track cut to fit, faded in/out, ducked under
-    the voice. Neither given: silent track (a licensed sound is added in the app when uploading)."""
+    "music": {"src": "track.mp3", "start": 44.3, "lufs": -30} a licensed track cut to fit, faded in/out, ducked under
+    the voice. Voice and music are leveled separately (voice -14 LUFS, music "lufs", default -30: a bed, well under
+    the voice) so the music never gets pushed up in the gaps. Neither given: silent track."""
     voice, music = spec.get("voice", []), spec.get("music")
     if not voice and not music:
         return ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"], "[1:a]anull[ao]"
     ins, parts, n = [], [], 1
     if music:
         ins += ["-ss", str(music.get("start", 0)), "-t", f"{total:.2f}", "-i", music["src"]]
-        parts.append(f"[{n}:a]aresample=48000,volume={music.get('volume', 0.35)},afade=t=in:d=0.3,"
+        parts.append(f"[{n}:a]loudnorm=I={music.get('lufs', -30)}:TP=-6:LRA=11,aresample=48000,afade=t=in:d=0.3,"
                      f"afade=t=out:st={total - 1.2:.2f}:d=1.2[m]"); n += 1
     for at, f in voice:
         ins += ["-i", f]
@@ -275,12 +277,13 @@ def audio(spec, total):
         parts.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{n}]"); n += 1
     nv = len(voice)
     if nv:
-        parts.append("".join(f"[v{k}]" for k in range(n - nv, n)) + f"amix=inputs={nv}:normalize=0,apad=whole_dur={total:.2f}[vx]")
-    if music and nv:   # duck the music while the voice talks
-        parts += ["[vx]asplit[va][vs]", "[m][vs]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=350[md]",
+        parts.append("".join(f"[v{k}]" for k in range(n - nv, n)) + f"amix=inputs={nv}:normalize=0,"
+                     f"loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad=whole_dur={total:.2f}[vx]")
+    if music and nv:   # duck the music a little more while the voice talks
+        parts += ["[vx]asplit[va][vs]", "[m][vs]sidechaincompress=threshold=0.02:ratio=4:attack=15:release=350[md]",
                   "[md][va]amix=inputs=2:normalize=0[mx]"]
     last = "[mx]" if music and nv else ("[m]" if music else "[vx]")
-    parts.append(f"{last}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[ao]")
+    parts.append(f"{last}alimiter=limit=0.89,aresample=48000[ao]")
     return ins, ";".join(parts)
 
 
