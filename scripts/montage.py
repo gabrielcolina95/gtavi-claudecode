@@ -19,6 +19,7 @@ spec.json:
                "blur": [[0.89, 0.46, 0.11, 0.12]]}]}        # boxes to blur (stream overlays), source fractions
 Comparisons: "verdict": "same" (green circle with =) or "diff" (red circle with a crossed =) pops in on the seam
 between the two panels at "verdict_at" seconds into the segment (default 1).
+"erase": same boxes as "blur", but filled from the surrounding pixels first (burned-in streamer captions).
 Per-game headings instead: "top"/"bottom" get "head": {"name": "GTA V", "note": "rompes el vidrio", "mark": "x"}
 (mark: check, x, same, diff; optional "logo": a PNG shown on the right of the band); each panel then gets a text band above it; "pop": false skips the pop-in animation.
 Title card: {"layout": "intro", "src": ..., "start": ..., "end": ..., "text": "line 1\nline *2*"} (clip blurred behind).
@@ -90,6 +91,9 @@ def window(seg, sw, sh, aspect, h_default):
 
 def blurs(seg, sw, sh, label="src"):
     pre = ""
+    # "erase": boxes filled from their surroundings (delogo), for burned-in text that still shows through a blur
+    for bx, by, bw, bh in seg.get("erase", []):
+        pre += f"[{label}]delogo=x={int(sw * bx)}:y={int(sh * by)}:w={int(sw * bw)}:h={int(sh * bh)}[{label}];"
     for k, (bx, by, bw, bh) in enumerate(seg.get("blur", [])):
         bw_, bh_ = int(sw * bw) // 2 * 2, int(sh * bh) // 2 * 2
         pre += (f"[{label}]split[{label}s{k}][{label}b{k}];[{label}b{k}]crop={bw_}:{bh_}:{int(sw * bx)}:{int(sh * by)},boxblur=20:2[{label}bb{k}];"
