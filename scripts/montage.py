@@ -235,7 +235,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for a, b, s in seg.get("texts", []):
             cy = seg.get("cap_y", info["cap_y"])  # per-segment override, e.g. to keep the text clear of an arrow
             cx = (W - 190) // 2 if seg.get("verdict") else W // 2  # leave room for the verdict badge on the right
-            ev.append(f"Dialogue: 1,{t(off + a)},{t(off + min(b, dur))},Cap,,0,0,0,,{{\\pos({cx},{cy})}}{txt(s)}")
+            anim = pop() if spec.get("cap_pop") else ""   # each phrase pops in, like the viral edits
+            ev.append(f"Dialogue: 1,{t(off + a)},{t(off + min(b, dur))},Cap,,0,0,0,,{{\\pos({cx},{cy}){anim}}}{txt(s)}")
         if seg.get("arrow") and "to_out" in info:
             a, b, fx, fy = seg["arrow"]
             x, y = info["to_out"](fx, fy)
