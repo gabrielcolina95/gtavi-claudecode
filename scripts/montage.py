@@ -97,13 +97,18 @@ def blurs(seg, sw, sh, label="src"):
     return pre
 
 
-def encode(inputs, fg, out, dur):
+def encode(inputs, fg, out, dur, keep_audio=False, speed=1.0):
     cmd = [tool("ffmpeg"), "-y", "-v", "error"]
     for src, a, b in inputs:
         cmd += ["-loop", "1", "-i", src] if a is None else ["-ss", str(a), "-t", f"{b - a:.3f}", "-i", src]  # a None: still image
+    if keep_audio:   # the clip's own sound (streamer voice, game), slowed with the picture when "speed" is set
+        amap = ["-map", "0:a", "-af", "aresample=48000" + (f",atempo={speed}" if speed != 1.0 else "")]
+    else:            # silence, so every segment has an audio track and the concat stays in sync
+        cmd += ["-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
+        amap = ["-map", f"{len(inputs)}:a"]
     # -t on the output too: overlays fed by a generated background must never run past the segment
-    run(cmd + ["-filter_complex", fg, "-map", "[v]", "-an", "-t", f"{dur:.3f}",
-               "-c:v", "libx264", "-preset", "fast", "-crf", "18", str(out)])
+    run(cmd + ["-filter_complex", fg, "-map", "[v]"] + amap + ["-t", f"{dur:.3f}",
+               "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-c:a", "aac", "-ar", "48000", "-ac", "2", str(out)])
 
 
 def segment(seg, i, work):
@@ -157,6 +162,16 @@ def segment(seg, i, work):
     pre = blurs(seg, sw, sh)
     speed = seg.get("speed", 1.0)   # e.g. 0.65 = slow motion, to keep a short moment on screen while the voice explains it
     pts, dur = f"(PTS-STARTPTS)/{speed}", (seg["end"] - seg["start"]) / speed
+    if layout == "fit":
+        z = seg.get("zoom", 1.0)   # >1 crops the sides a little to make the picture bigger
+        fw, fh = int(W * z) // 2 * 2, int(W * z * sh / sw) // 2 * 2
+        oy = (H - fh) // 2
+        fg = (f"[0:v]setpts={pts}[src];{pre}[src]split[a][b];"
+              f"[a]scale=-2:{H},crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
+              f"[b]scale={fw}:{fh},crop={min(fw, W)}:{fh}[fg];[bg][fg]overlay=(W-w)/2:{oy},fps=30,setsar=1[v]")
+        inputs = [(seg["src"], seg["start"], seg["end"])]
+        encode(inputs, fg, out, dur, keep_audio=seg.get("audio", True), speed=speed)
+        return out, dur, {"cap_y": oy + fh + 120, "head_y": oy - 115}
     if layout == "fill":
         cw, ch, cx, cy = window(seg, sw, sh, W / H, 1.0)
         fg = f"[0:v]setpts={pts}[src];{pre}[src]crop={cw}:{ch}:{cx}:{cy},scale={W}:{H},fps=30,setsar=1[v]"
@@ -172,7 +187,7 @@ def segment(seg, i, work):
     if seg.get("logo"):   # game logo centered in the blurred band on top (gta2025 "every GTA" format)
         inputs.append((seg["logo"], None, None))
         fg = fg[:-3] + f"[w];[1:v]scale=-2:{LOGO_H},format=rgba[lg];[w][lg]overlay=(W-w)/2:{LOGO_Y}:shortest=1[v]"
-    encode(inputs, fg, out, dur)
+    encode(inputs, fg, out, dur, keep_audio=seg.get("audio", False), speed=speed)
     # map an arrow target from source fractions to output pixels
     to_out = lambda fx, fy: ((fx * sw - cx) / cw * W, oy + (fy * sh - cy) / ch * oh)
     return out, dur, {"cap_y": cap_y, "to_out": to_out}
@@ -192,6 +207,7 @@ Style: Arrow,Arial,20,&H000000FF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,10
 Style: Label,Arial Black,64,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,6,0,7,40,40,0,1
 Style: Badge,Arial,20,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,5,0,5,0,0,0,1
 Style: Intro,Arial Black,132,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,9,0,5,50,50,0,1
+Style: Head,Arial Black,92,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,7,0,5,40,40,0,1
 Style: Year,Arial Black,50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,4,0,8,0,0,0,1
 Style: Note,Arial Black,54,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,5,0,7,40,40,0,1
 
@@ -230,6 +246,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for label, ly in ([] if "bands" in info else info.get("labels", [])):
             if label:
                 ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Label,,0,0,0,,{{\\pos(40,{ly})}}{txt(label)}")
+        if seg.get("heading") and "head_y" in info:   # e.g. "*#1* JUANSGUARNIZO" over a "fit" clip
+            ev.append(f"Dialogue: 4,{t(off)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{info['head_y']}){pop()}}}{txt(seg['heading'])}")
         if seg.get("year"):
             ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Year,,0,0,0,,{{\\an8\\pos({W // 2},{LOGO_Y + LOGO_H + 2})}}{txt(str(seg['year']))}")
         for a, b, s in seg.get("texts", []):
@@ -275,9 +293,9 @@ def audio(spec, total):
     "music": {"src": "track.mp3", "start": 44.3, "lufs": -30} a licensed track cut to fit, faded in/out, ducked under
     the voice. Voice and music are leveled separately (voice -14 LUFS, music "lufs", default -30: a bed, well under
     the voice) so the music never gets pushed up in the gaps. Neither given: silent track."""
-    voice, music = spec.get("voice", []), spec.get("music")
+    voice, music, src = spec.get("voice", []), spec.get("music"), spec.get("source_audio")
     if not voice and not music:
-        return ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"], "[1:a]anull[ao]"
+        return [], ("[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[ao]" if src else "[0:a]volume=0[ao]")
     ins, parts, n = [], [], 1
     if music:
         ins += ["-ss", str(music.get("start", 0)), "-t", f"{total:.2f}", "-i", music["src"]]
@@ -288,9 +306,11 @@ def audio(spec, total):
         ms = int(at * 1000)
         parts.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{n}]"); n += 1
     nv = len(voice)
-    if nv:
-        parts.append("".join(f"[v{k}]" for k in range(n - nv, n)) + f"amix=inputs={nv}:normalize=0,"
+    speech = [f"[v{k}]" for k in range(n - nv, n)] + (["[0:a]"] if src else [])   # "source_audio": the clips' own sound
+    if speech:
+        parts.append("".join(speech) + f"amix=inputs={len(speech)}:normalize=0,"
                      f"loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad=whole_dur={total:.2f}[vx]")
+    nv = len(speech)
     if music and nv:   # duck the music a little more while the voice talks
         parts += ["[vx]asplit[va][vs]", "[m][vs]sidechaincompress=threshold=0.02:ratio=4:attack=15:release=350[md]",
                   "[md][va]amix=inputs=2:normalize=0[mx]"]
