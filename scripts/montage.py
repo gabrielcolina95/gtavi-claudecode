@@ -181,6 +181,10 @@ def segment(seg, i, work):
               f"[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
               f"[b]scale={fw}:{fh},crop={min(fw, W)}:{fh}[fg];[bg][fg]overlay=(W-w)/2:{oy},fps=30,setsar=1[v]")
         inputs = [(seg["src"], seg["start"], seg["end"])]
+        if seg.get("logo"):   # game logo centered in the blurred band under the clip (instead of captions)
+            inputs.append((seg["logo"], None, None))
+            lh = min(260, (H - oy - fh) - 120) // 2 * 2
+            fg = fg[:-3] + f"[w];[1:v]scale=-2:{lh},format=rgba[lg];[w][lg]overlay=(W-w)/2:{oy + fh + (H - oy - fh - lh) // 2}:shortest=1[v]"
         encode(inputs, fg, out, dur, keep_audio=seg.get("audio", True), speed=speed)
         return out, dur, {"cap_y": oy + fh + 120, "head_y": oy - 115}
     if layout == "fill":
