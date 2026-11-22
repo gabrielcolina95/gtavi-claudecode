@@ -168,10 +168,17 @@ def segment(seg, i, work):
     pts, dur = f"(PTS-STARTPTS)/{speed}", (seg["end"] - seg["start"]) / speed
     if layout == "fit":
         z = seg.get("zoom", 1.0)   # >1 crops the sides a little to make the picture bigger
+        crop = ""
+        if seg.get("crop"):        # [x, y, w, h] source fractions: keep only the game picture of a re-edited short
+            cx, cy, cw_, ch_ = seg["crop"]
+            crop = f"[src]crop={int(sw * cw_) // 2 * 2}:{int(sh * ch_) // 2 * 2}:{int(sw * cx)}:{int(sh * cy)}[src];"
+            sw, sh = int(sw * cw_) // 2 * 2, int(sh * ch_) // 2 * 2
         fw, fh = int(W * z) // 2 * 2, int(W * z * sh / sw) // 2 * 2
+        if fh > H - 560:           # tall (vertical) source: shrink so the heading and captions still fit
+            fh = (H - 560) // 2 * 2; fw = int(fh * sw / sh) // 2 * 2
         oy = (H - fh) // 2
-        fg = (f"[0:v]setpts={pts}[src];{pre}[src]split[a][b];"
-              f"[a]scale=-2:{H},crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
+        fg = (f"[0:v]setpts={pts}[src];{pre}{crop}[src]split[a][b];"
+              f"[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
               f"[b]scale={fw}:{fh},crop={min(fw, W)}:{fh}[fg];[bg][fg]overlay=(W-w)/2:{oy},fps=30,setsar=1[v]")
         inputs = [(seg["src"], seg["start"], seg["end"])]
         encode(inputs, fg, out, dur, keep_audio=seg.get("audio", True), speed=speed)
