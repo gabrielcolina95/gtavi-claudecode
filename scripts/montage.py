@@ -101,12 +101,13 @@ def blurs(seg, sw, sh, label="src"):
     return pre
 
 
-def encode(inputs, fg, out, dur, keep_audio=False, speed=1.0):
+def encode(inputs, fg, out, dur, keep_audio=False, speed=1.0, norm=False):
     cmd = [tool("ffmpeg"), "-y", "-v", "error"]
     for src, a, b in inputs:
         cmd += ["-loop", "1", "-i", src] if a is None else ["-ss", str(a), "-t", f"{b - a:.3f}", "-i", src]  # a None: still image
     if keep_audio:   # the clip's own sound (streamer voice, game), slowed with the picture when "speed" is set
-        amap = ["-map", "0:a", "-af", "aresample=48000" + (f",atempo={speed}" if speed != 1.0 else "")]
+        amap = ["-map", "0:a", "-af", "aresample=48000" + (f",atempo={speed}" if speed != 1.0 else "")
+                + (",loudnorm=I=-18:TP=-2:LRA=11,aresample=48000" if norm else "")]   # "norm": level each clip on its own
     else:            # silence, so every segment has an audio track and the concat stays in sync
         cmd += ["-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
         amap = ["-map", f"{len(inputs)}:a"]
@@ -185,7 +186,7 @@ def segment(seg, i, work):
             inputs.append((seg["logo"], None, None))
             lh = min(260, (H - oy - fh) - 120) // 2 * 2
             fg = fg[:-3] + f"[w];[1:v]scale=-2:{lh},format=rgba[lg];[w][lg]overlay=(W-w)/2:{oy + fh + (H - oy - fh - lh) // 2}:shortest=1[v]"
-        encode(inputs, fg, out, dur, keep_audio=seg.get("audio", True), speed=speed)
+        encode(inputs, fg, out, dur, keep_audio=seg.get("audio", True), speed=speed, norm=seg.get("norm", False))
         return out, dur, {"cap_y": oy + fh + 120, "head_y": oy - 115}
     if layout == "fill":
         cw, ch, cx, cy = window(seg, sw, sh, W / H, 1.0)
@@ -262,7 +263,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if label:
                 ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Label,,0,0,0,,{{\\pos(40,{ly})}}{txt(label)}")
         if seg.get("heading") and "head_y" in info:   # e.g. "*#1* JUANSGUARNIZO" over a "fit" clip
-            ev.append(f"Dialogue: 4,{t(off)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{info['head_y']}){pop()}}}{txt(seg['heading'])}")
+            hy, fs = info['head_y'], ""
+            if spec.get("head_big"):   # big number centered in the band above the clip, e.g. "*#5*"
+                hy, fs = (info['head_y'] + 115) // 2, f"\\fs{spec['head_big']}\\bord10"
+            ev.append(f"Dialogue: 4,{t(off)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{hy}){fs}{pop()}}}{txt(seg['heading'])}")
         if seg.get("year"):
             ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Year,,0,0,0,,{{\\an8\\pos({W // 2},{LOGO_Y + LOGO_H + 2})}}{txt(str(seg['year']))}")
         for a, b, s in seg.get("texts", []):
@@ -323,7 +327,8 @@ def audio(spec, total):
     nv = len(voice)
     speech = [f"[v{k}]" for k in range(n - nv, n)] + (["[0:a]"] if src else [])   # "source_audio": the clips' own sound
     if speech:
-        parts.append("".join(speech) + f"amix=inputs={len(speech)}:normalize=0,"
+        lvl = "dynaudnorm=f=400:g=21:p=0.9:m=8," if spec.get("level") else ""   # "level": even out loud and quiet clips
+        parts.append("".join(speech) + f"amix=inputs={len(speech)}:normalize=0,{lvl}"
                      f"loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad=whole_dur={total:.2f}[vx]")
     nv = len(speech)
     if music and nv:   # duck the music a little more while the voice talks
