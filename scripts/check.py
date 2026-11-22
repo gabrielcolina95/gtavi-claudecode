@@ -2,6 +2,7 @@
 
 usage: python check.py <clip.mp4> [--campaign campaigns.md] [--name "Kai Cenat"] [--caption "text"]
 Reads clip_<n>.json (written by cut.py) next to the clip if present. Exit code 1 on any FAIL.
+Without a campaign the length rule is 7-180 s (Shorts/Reels/TikTok limit), with a note past 60 s.
 campaigns.md lines understood: min_seconds: 15 / max_seconds: 60 / required_hashtags: #a #b / required_mention: @x
 --name reads those lines only from that campaign's section (a heading containing the name, up to the next
 heading of the same or higher level), so one campaign's rules never leak into another's.
@@ -27,7 +28,7 @@ def campaign_section(txt, name):
 
 
 def parse_campaign(path, name=None):
-    rules = {"min": 7.0, "max": 60.0, "tags": [], "mention": None}
+    rules = {"min": 7.0, "max": 180.0, "tags": [], "mention": None}   # Shorts, Reels and TikTok all take up to 3 min
     if not path or not Path(path).exists():
         return rules, False
     txt = Path(path).read_text(encoding="utf-8", errors="replace")
@@ -82,6 +83,9 @@ def main():
     f = fps_of(v.get("r_frame_rate", "0/1")) if v else 0
     add("fps about 30", 29 <= f <= 31, f"{f:.2f}")
     add("has audio", au is not None)
+    if v and au:   # a dropped-frame render shows up as a picture shorter than its sound (cuts and text drift early)
+        vd, ad = float(v.get("duration", 0) or 0), float(au.get("duration", 0) or 0)
+        add("picture and sound same length", abs(vd - ad) < 0.25, f"video {vd:.2f}s, audio {ad:.2f}s")
     add(f"duration {rules['min']:g}-{rules['max']:g}s" + ("" if have_campaign else " (default)"),
         rules["min"] <= dur <= rules["max"], f"{dur:.1f}s")
     hook = meta.get("hook", "")
@@ -95,6 +99,9 @@ def main():
         add("required mention", ok, rules["mention"])
     if not have_campaign:
         add("campaign rules file", True, "none given, defaults used (NOT a rules check)")
+        if dur > 60:
+            print("NOTE  over 60 s: a YouTube Short longer than 1 minute with a Content ID claim is blocked worldwide,"
+                  " so use only free music (e.g. NCS) and footage nobody claims")
 
     for n, ok, d in res:
         print(f"{'PASS' if ok else 'FAIL'}  {n}" + (f"  [{d}]" if d else ""))

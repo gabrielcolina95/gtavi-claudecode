@@ -101,6 +101,11 @@ python scripts/facecam.py <video> --start 30 --end 60 --debug cam.jpg
 # One clip in 5 languages
 python scripts/translate.py jobs/<id> --pick 1 --langs es,pt,de,ru --voice
 
+# Montage Shorts (tips, GTA 5 vs 6, evolutions, top 5 fails/bugs): spec format in the script's docstring
+python scripts/montage.py spec.json out.mp4
+python scripts/final_words.py out.mp4          # what is said in the render, timed per segment, for exact captions
+python scripts/upload_copy.py out.mp4          # copy under 10 MB for uploading through the browser
+
 # Fan questions into HOW TO posts
 python scripts/questions.py --subs GTA6,GTA,GrandTheftAutoV --days 3 --out questions.md
 

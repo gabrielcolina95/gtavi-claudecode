@@ -64,7 +64,7 @@ def job_dir(src):
 
 
 def ffprobe(path):
-    r = run([tool("ffprobe"), "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,r_frame_rate",
+    r = run([tool("ffprobe"), "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,r_frame_rate,duration",
              "-of", "json", str(path)], capture=True)
     return json.loads(r.stdout)
 

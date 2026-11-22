@@ -26,6 +26,19 @@ Title card: {"layout": "intro", "src": ..., "start": ..., "end": ..., "text": "l
 "title" at the top level is optional (kept on top for the whole clip).
 "transition": "zoom" at the top level: zoom-punch + flash between segments (the title card flies out into the first one);
 a segment with "transition": false gets a plain cut. "eq" on a stack panel (e.g. "gamma=1.5") lifts a dark clip.
+
+Ranking / compilation Shorts ("top 5 fails", "top 5 bugs"): one "fit" segment per moment (the whole 16:9 frame over a
+blurred copy) and "source_audio": true at the top level so each clip keeps its own sound.
+- Keep every moment whole: set-up, the fail/bug, the reaction. Never start after the thing happened.
+- "heading": "*#5*" with "head_big": 250 at the top level: just the number, big and centered above the clip.
+- Under the clip either captions or "logo": "gta6.png" (game logo instead of text). Captions, when the streamer talks,
+  say exactly what they say, timed with scripts/final_words.py on the render (never from the raw clips).
+- "erase" (+ the same "blur" box) wipes burned-in stream captions; "crop": [x, y, w, h] keeps only the game picture of
+  a re-edited vertical Short (drops its titles, logos, face cam); "audio": false mutes a clip (someone else's voice).
+- "norm": true on each clip levels it on its own, "level": true at the top level evens the whole mix; music as a bed,
+  e.g. NCS funk/phonk (what GTA TikToks use), "music": {"src": ..., "start": <the drop>, "lufs": -24}.
+- Close comparisons and evolutions with an outro card: {"layout": "intro", "outro": true, "text": "¿CUÁL\\nPREFIERES?",
+  "versus": ["GTA IV", "GTA V", "GTA VI"], "logos": [...]} (two or three games) plus a voice line.
 """
 import json, re, sys
 from pathlib import Path
