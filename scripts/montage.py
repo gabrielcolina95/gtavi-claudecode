@@ -303,6 +303,7 @@ def transition(spec, segs):
     flash = "+".join(f"0.45*max(0,1-abs(t-{c:.3f})/0.1)" for c, _ in cuts)
     blur = "+".join(f"between(t,{c - 0.07:.3f},{c + 0.1:.3f})" for c, _ in cuts)
     return (f"zoompan=z='1+{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps=30,"
+            f"setpts=N/30/TB,"   # zoompan's own timestamps collide and the mp4 muxer drops frames (video drifts ahead of audio)
             f"eq=brightness='{flash}':eval=frame,gblur=sigma=10:enable='{blur}',")
 
 
@@ -354,7 +355,9 @@ def main():
     fonts = (":fontsdir='" + str(Path(spec["fontsdir"]).resolve()).replace("\\", "/").replace(":", "\\:") + "'") if spec.get("fontsdir") else ""
     vf = (transition(spec, segs) if spec.get("transition") else "") + f"subtitles='{subp}'{fonts}"
     ins, af = audio(spec, total)
-    cmd = [tool("ffmpeg"), "-y", "-v", "error", "-i", str(joined)] + ins + [
+    # -reinit_filter 0: segments differ in color tags, and a filter re-init at each cut restarts zoompan's clock,
+    # which made the muxer drop frames and the picture run ahead of the sound
+    cmd = [tool("ffmpeg"), "-y", "-v", "error", "-reinit_filter", "0", "-i", str(joined)] + ins + [
            "-filter_complex", f"[0:v]{vf}[vo];{af}", "-map", "[vo]", "-map", "[ao]", "-c:v", "libx264", "-preset", "medium",
            "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", str(out)]
     run(cmd)
