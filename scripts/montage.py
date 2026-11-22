@@ -129,11 +129,13 @@ def segment(seg, i, work):
               f"eq=brightness=-0.2,fps=30,setsar=1[v]")
         inputs = [(seg["src"], seg["start"], seg["end"])]
         # "logos": [left, right] under the two names of "versus"; they fade in and fade out with the title
-        for k, logo in enumerate(seg.get("logos", [])):
+        logos = seg.get("logos", [])
+        xs, lh = (INTRO_X, INTRO_LOGO_H) if len(logos) < 3 else ((190, 540, 890), 210)   # 3 games: IV, V, VI
+        for k, logo in enumerate(logos):
             inputs.append((logo, None, None))
-            fg = fg[:-3] + (f"[i{k}];[{k + 1}:v]scale=-2:{INTRO_LOGO_H},format=rgba,fade=t=in:st=0.1:d=0.25:alpha=1,"
+            fg = fg[:-3] + (f"[i{k}];[{k + 1}:v]scale=-2:{lh},format=rgba,fade=t=in:st=0.1:d=0.25:alpha=1,"
                             + ("" if seg.get("outro") else f"fade=t=out:st={dur - 0.22:.2f}:d=0.22:alpha=1,") + f"null[g{k}];"
-                            f"[i{k}][g{k}]overlay={INTRO_X[k]}-w/2:{INTRO_LOGO_Y}:shortest=1[v]")
+                            f"[i{k}][g{k}]overlay={xs[k]}-w/2:{INTRO_LOGO_Y}:shortest=1[v]")
         encode(inputs, fg, out, dur)
         return out, dur, {"cap_y": H // 2}
     if layout == "stack":
@@ -247,8 +249,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             y = (INTRO_VS_Y - 330) if vs else H // 2
             ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{y}){pop()}{out}}}{body}")
             if vs:
-                for x, name in ((INTRO_X[0], vs[0]), (W // 2, "*VS*"), (INTRO_X[1], vs[1])):
-                    ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({x},{INTRO_VS_Y}){pop()}{out}}}{txt(name)}")
+                names = (((INTRO_X[0], vs[0]), (W // 2, "*VS*"), (INTRO_X[1], vs[1])) if len(vs) == 2
+                         else tuple(zip((190, 540, 890), vs)))   # 3 names: no VS, smaller
+                fs = "" if len(vs) == 2 else "\\fs110"
+                for x, name in names:
+                    ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({x},{INTRO_VS_Y}){fs}{pop()}{out}}}{txt(name)}")
         for j, key in enumerate(("top", "bottom")):
             h = seg[key].get("head") if isinstance(seg.get(key), dict) else None
             if not h or "bands" not in info:
