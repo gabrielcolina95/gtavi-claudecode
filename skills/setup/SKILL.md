@@ -40,7 +40,8 @@ List the folder you will create and the files in it, then ask for a single "yes"
 - `learning.md` with headings Wins, Losses, Current Rules
 - `takedowns.md`
 - `campaigns.md` (title line and an empty table: name, platform, rate per 1K views, budget left, thresholds, payout history, rules, link, checked on; each joined campaign later gets its own `## <name>` section with its rules)
-- `payouts.csv` with header `date,campaign,platform,post_url,views,rate_per_1k,est_payout,status` (managed by `scripts/payouts.py`)
+- `payouts.csv` with header `date,campaign,platform,post_url,views,rate_per_1k,est_payout,status,post_id,amount_approved,amount_paid,fee,paid_on` (managed by `scripts/payouts.py`)
+- the experiment ledger: run `python "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" init` in the page folder (`pieces.csv`, `posts.csv`, `reads.csv`, `costs.csv`)
 - folders `media/official`, `media/raw`, `media/edits`
 
 ## 4. Finish

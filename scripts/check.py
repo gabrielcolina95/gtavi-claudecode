@@ -1,6 +1,7 @@
 """Pre-post check of a finished clip.
 
-usage: python check.py <clip.mp4> [--campaign campaigns.md] [--name "Kai Cenat"] [--caption "text"]
+usage: python check.py <clip.mp4> [--campaign campaigns.md] [--name "Kai Cenat"] [--caption "text"] [--rights tolerance]
+--rights is required (FAIL without it) unless --name is given, which means campaign:<name>.
 Reads clip_<n>.json (written by cut.py) next to the clip if present. Exit code 1 on any FAIL.
 Without a campaign the length rule is 7-180 s (Shorts/Reels/TikTok limit), with a note past 60 s.
 campaigns.md lines understood: min_seconds: 15 / max_seconds: 60 / required_hashtags: #a #b / required_mention: @x
@@ -60,6 +61,7 @@ def banned_in(text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("clip"); ap.add_argument("--campaign"); ap.add_argument("--name"); ap.add_argument("--caption", default="")
+    ap.add_argument("--rights", help="what allows using the footage: campaign:<name> | official | own | tolerance")
     a = ap.parse_args()
     clip = Path(a.clip)
     res = []  # (name, ok, detail)
@@ -97,6 +99,12 @@ def main():
     if rules["mention"]:
         ok = rules["mention"].lower() in a.caption.lower()
         add("required mention", ok, rules["mention"])
+    rights = a.rights or (f"campaign:{a.name}" if a.name else None)   # a campaign clip is covered by that campaign's rules
+    kind = (rights or "").split(":")[0]
+    add("rights basis given", kind in ("campaign", "official", "own", "tolerance"),
+        rights or "missing: pass --rights campaign:<name>|official|own|tolerance")
+    if kind == "tolerance":
+        print("NOTE  rights = tolerance: credited but NOT authorised; the creator can claim or take it down")
     if not have_campaign:
         add("campaign rules file", True, "none given, defaults used (NOT a rules check)")
         if dur > 60:

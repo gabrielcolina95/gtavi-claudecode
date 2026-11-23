@@ -9,6 +9,8 @@ Run:
 
 `python "${CLAUDE_PLUGIN_ROOT}/scripts/check.py" <clip.mp4> --campaign campaigns.md --name "<campaign>" --caption "<caption text>"`
 
+Own-page clips: `check.py <clip.mp4> --caption "<text>" --rights official|own|tolerance`. The rights basis is required: `campaign:<name>` (implied by `--name`) when the campaign's rules allow the source, `official` for Rockstar's own material, `own` for the human's own capture, `tolerance` for credited third-party footage, which is NOT permission: say so to the human.
+
 It checks: length, 1080x1920, audio present, the campaign's rules from its `## <campaign>` section in `campaigns.md` (length, required hashtags and mention, checked against the caption), and banned content (leaks, "play early", piracy). Always pass `--name` for a campaign clip; without it the first rule lines in the file apply to every campaign. For a clip on the human's own page, leave out `--campaign` and `--name`.
 
 Then:

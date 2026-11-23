@@ -106,6 +106,14 @@ python scripts/montage.py spec.json out.mp4
 python scripts/final_words.py out.mp4          # what is said in the render, timed per segment, for exact captions
 python scripts/upload_copy.py out.mp4          # copy under 10 MB for uploading through the browser
 
+# Experiment ledger (in the page folder): pieces, posts per platform, 12h/24h/72h/7d reads, costs, weekly report
+python scripts/ledger.py init
+python scripts/ledger.py piece --id <edit name> --format ranking --hypothesis "..." --rights tolerance
+python scripts/ledger.py post --piece <edit name> --platform youtube
+python scripts/ledger.py read --post <edit name>-youtube --label 24h --views 3000 --likes 90
+python scripts/ledger.py report --days 7
+python scripts/payouts.py set --post-url URL --status paid --paid 8.55 --fee 0.95
+
 # Fan questions into HOW TO posts
 python scripts/questions.py --subs GTA6,GTA,GrandTheftAutoV --days 3 --out questions.md
 

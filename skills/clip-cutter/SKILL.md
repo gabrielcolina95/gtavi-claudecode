@@ -24,7 +24,7 @@ Before running:
 After running:
 
 1. Output is an mp4 in `media/edits/<sin-streamers|con-streamers|archivo>/AAAA.MM.DD.HHMM-palabras_clave.mp4` (render date and time, then keywords; `con-streamers` when a streamer's face or voice is in it, `archivo` for replaced or old versions). Check it is 1080x1920, the hook shows in the first 2 seconds, captions are readable. No credit text is burned into the video; the poster credits the creator in the post.
-2. Run `rule-check` on it. Fix and re-cut until it passes.
+2. Run `rule-check` on it (with `--rights`). Fix and re-cut until it passes. Then log it with `ledger.py piece` (see `learning-loop`), including the rights basis and the human minutes if they were timed.
 3. Length: 35 to 45 seconds by default (`--start`/`--end` to adjust), which is what campaigns reward and often require. A campaign's own `min_seconds`/`max_seconds` in `campaigns.md` wins. Go shorter (15 to 30 s) only for a single quick gag on the human's own page. Open on action or speech, never dead air, and end on the payoff. Rankings with whole moments can run 60-90 s on the page's own account (Shorts, Reels and TikTok take up to 3 min); past 60 s use only free music, since a claimed YouTube Short over a minute is blocked.
 4. Show the human the file, and the caption text, and ask for "yes". Do not upload anything without that yes.
    Captions per platform: study this week's competitors first (titles with the key words in CAPS + 1-2 emoji, about 4-5 hashtags: `#gta6 #gtavi` plus the topic, `#shorts` on YouTube, `#fyp` on TikTok), credits at the end as plain names (no @, so nobody gets tagged by mistake), no music credit line for free-library tracks.
