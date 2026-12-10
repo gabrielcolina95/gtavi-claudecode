@@ -37,6 +37,9 @@ blurred copy) and "source_audio": true at the top level so each clip keeps its o
   a re-edited vertical Short (drops its titles, logos, face cam); "audio": false mutes a clip (someone else's voice).
 - "norm": true on each clip levels it on its own, "level": true at the top level evens the whole mix; music as a bed,
   e.g. NCS funk/phonk (what GTA TikToks use), "music": {"src": ..., "start": <the drop>, "lufs": -24}.
+- With a "voice" narration and "source_audio", the clips' sound becomes a bed under the voice like the music
+  ("source_lufs", default -24; -26 when clips are loud), so the narration stays clear. "eq" on a fit segment
+  (e.g. "contrast=1.25:saturation=1.3") lifts a washed-out clip.
 - Close comparisons and evolutions with an outro card: {"layout": "intro", "outro": true, "text": "¿CUÁL\\nPREFIERES?",
   "versus": ["GTA IV", "GTA V", "GTA VI"], "logos": [...]} (two or three games) plus a voice line.
 """
