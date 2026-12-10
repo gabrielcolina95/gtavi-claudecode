@@ -195,7 +195,8 @@ def segment(seg, i, work):
         oy = (H - fh) // 2
         fg = (f"[0:v]setpts={pts}[src];{pre}{crop}[src]split[a][b];"
               f"[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.3[bg];"
-              f"[b]scale={fw}:{fh},crop={min(fw, W)}:{fh}[fg];[bg][fg]overlay=(W-w)/2:{oy},fps=30,setsar=1[v]")
+              f"[b]scale={fw}:{fh},crop={min(fw, W)}:{fh}" + (f",eq={seg['eq']}" if seg.get("eq") else "") +
+              f"[fg];[bg][fg]overlay=(W-w)/2:{oy},fps=30,setsar=1[v]")
         inputs = [(seg["src"], seg["start"], seg["end"])]
         if seg.get("logo"):   # game logo centered in the blurred band under the clip (instead of captions)
             inputs.append((seg["logo"], None, None))
@@ -344,16 +345,27 @@ def audio(spec, total):
         ms = int(at * 1000)
         parts.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{n}]"); n += 1
     nv = len(voice)
-    speech = [f"[v{k}]" for k in range(n - nv, n)] + (["[0:a]"] if src else [])   # "source_audio": the clips' own sound
+    lvl = "dynaudnorm=f=400:g=21:p=0.9:m=8," if spec.get("level") else ""   # "level": even out loud and quiet clips
+    # with a narration the clips' own sound is a bed under it ("source_lufs", default -24), ducked like the music;
+    # without one it is the main track
+    bed_src = bool(src and voice)
+    speech = [f"[v{k}]" for k in range(n - nv, n)] + (["[0:a]"] if src and not voice else [])
     if speech:
-        lvl = "dynaudnorm=f=400:g=21:p=0.9:m=8," if spec.get("level") else ""   # "level": even out loud and quiet clips
-        parts.append("".join(speech) + f"amix=inputs={len(speech)}:normalize=0,{lvl}"
+        parts.append("".join(speech) + f"amix=inputs={len(speech)}:normalize=0,{'' if voice else lvl}"
                      f"loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad=whole_dur={total:.2f}[vx]")
-    nv = len(speech)
-    if music and nv:   # duck the music a little more while the voice talks
-        parts += ["[vx]asplit[va][vs]", "[m][vs]sidechaincompress=threshold=0.02:ratio=4:attack=15:release=350[md]",
+    if bed_src:
+        parts.append(f"[0:a]{lvl}loudnorm=I={spec.get('source_lufs', -24)}:TP=-4:LRA=11,aresample=48000,"
+                     f"apad=whole_dur={total:.2f}[sb]")
+    beds = (["[m]"] if music else []) + (["[sb]"] if bed_src else [])
+    bed = None
+    if len(beds) == 2:
+        parts.append("[m][sb]amix=inputs=2:normalize=0[bd]"); bed = "[bd]"
+    elif beds:
+        bed = beds[0]
+    if bed and speech:   # duck the bed (music and/or the clips' sound) while the voice talks
+        parts += ["[vx]asplit[va][vs]", f"{bed}[vs]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[md]",
                   "[md][va]amix=inputs=2:normalize=0[mx]"]
-    last = "[mx]" if music and nv else ("[m]" if music else "[vx]")
+    last = "[mx]" if bed and speech else (bed or "[vx]")
     parts.append(f"{last}alimiter=limit=0.89,aresample=48000[ao]")
     return ins, ";".join(parts)
 
