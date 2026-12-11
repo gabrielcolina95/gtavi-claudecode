@@ -147,11 +147,13 @@ def segment(seg, i, work):
         # "logos": [left, right] under the two names of "versus"; they fade in and fade out with the title
         logos = seg.get("logos", [])
         xs, lh = (INTRO_X, INTRO_LOGO_H) if len(logos) < 3 else ((190, 540, 890), 210)   # 3 games: IV, V, VI
+        lw = 480 if len(logos) < 3 else 320   # wide logos (e.g. Red Dead Redemption 2) shrink to fit, centered in the box
         for k, logo in enumerate(logos):
             inputs.append((logo, None, None))
-            fg = fg[:-3] + (f"[i{k}];[{k + 1}:v]scale=-2:{lh},format=rgba,fade=t=in:st=0.1:d=0.25:alpha=1,"
+            fg = fg[:-3] + (f"[i{k}];[{k + 1}:v]scale={lw}:{lh}:force_original_aspect_ratio=decrease,format=rgba,"
+                            f"fade=t=in:st=0.1:d=0.25:alpha=1,"
                             + ("" if seg.get("outro") else f"fade=t=out:st={dur - 0.22:.2f}:d=0.22:alpha=1,") + f"null[g{k}];"
-                            f"[i{k}][g{k}]overlay={xs[k]}-w/2:{INTRO_LOGO_Y}:shortest=1[v]")
+                            f"[i{k}][g{k}]overlay={xs[k]}-w/2:{INTRO_LOGO_Y}+({lh}-h)/2:shortest=1[v]")
         encode(inputs, fg, out, dur)
         return out, dur, {"cap_y": H // 2}
     if layout == "stack":
@@ -168,13 +170,13 @@ def segment(seg, i, work):
             fg += f"[{k}:v]setpts=PTS-STARTPTS[p{k}];{blurs(s, sw, sh, f'p{k}')}[p{k}]crop={cw}:{ch}:{cx}:{cy},scale={W}:{PH},{eq}setsar=1[q{k}];"
         fg += (f"color=black:s={W}x{H}:r=30:d={dur:.2f}[bg];[bg][q0]overlay=0:{PY[0]}:shortest=1[t];"
                f"[t][q1]overlay=0:{PY[1]}:shortest=1,fps=30,setsar=1[v]")
-        # game logo on the right of each heading band ("head": {"logo": "gta5.png"}), 136 px tall
+        # game logo on the right of each heading band ("head": {"logo": "gta5.png"}), up to 136 px tall and 400 px wide
         for k, key in enumerate(("top", "bottom")):
             logo = seg[key].get("head", {}).get("logo") if heads else None
             if logo:
                 n = len(parts); parts.append((logo, None, None))
-                fg = fg[:-3] + (f"[w{k}];[{n}:v]scale=-2:136,format=rgba[l{k}];"
-                                f"[w{k}][l{k}]overlay=W-w-24:{PY[k] - 160 + 12}:shortest=1[v]")
+                fg = fg[:-3] + (f"[w{k}];[{n}:v]scale=400:136:force_original_aspect_ratio=decrease,format=rgba[l{k}];"
+                                f"[w{k}][l{k}]overlay=W-w-24:{PY[k] - 160 + 12}+(136-h)/2:shortest=1[v]")
         encode(parts, fg, out, dur)
         labels = seg.get("labels") or ["", ""]
         info = {"cap_y": PY[1] - 2, "labels": [(labels[j], PY[j] + 20) for j in (0, 1)]}
