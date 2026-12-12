@@ -20,6 +20,9 @@ spec.json:
 Comparisons: "verdict": "same" (green circle with =) or "diff" (red circle with a crossed =) pops in on the seam
 between the two panels at "verdict_at" seconds into the segment (default 1).
 "erase": same boxes as "blur", but filled from the surrounding pixels first (burned-in streamer captions).
+Stat comparisons (sales, scores): no "head"; each panel gets "big": "*3,790* MDD" (huge, pops in over the clip, top
+first) and "logo" (corner); the segment's "heading" ("PRIMER DÍA") sits big in the top band, "vs": true puts a red VS
+on the seam; "big_fs" at the top level sets the number size (default 150).
 Per-game headings instead: "top"/"bottom" get "head": {"name": "GTA V", "note": "rompes el vidrio", "mark": "x"}
 (mark: check, x, same, diff; optional "logo": a PNG shown on the right of the band); each panel then gets a text band above it; "pop": false skips the pop-in animation.
 Title card: {"layout": "intro", "src": ..., "start": ..., "end": ..., "text": "line 1\nline *2*"} (clip blurred behind).
@@ -171,17 +174,22 @@ def segment(seg, i, work):
         fg += (f"color=black:s={W}x{H}:r=30:d={dur:.2f}[bg];[bg][q0]overlay=0:{PY[0]}:shortest=1[t];"
                f"[t][q1]overlay=0:{PY[1]}:shortest=1,fps=30,setsar=1[v]")
         # game logo on the right of each heading band ("head": {"logo": "gta5.png"}), up to 136 px tall and 400 px wide
+        # without headings a panel's own "logo" sits in its top-left corner (stat comparisons, see "big")
         for k, key in enumerate(("top", "bottom")):
-            logo = seg[key].get("head", {}).get("logo") if heads else None
+            logo = seg[key].get("head", {}).get("logo") if heads else seg[key].get("logo")
             if logo:
                 n = len(parts); parts.append((logo, None, None))
-                fg = fg[:-3] + (f"[w{k}];[{n}:v]scale=400:136:force_original_aspect_ratio=decrease,format=rgba[l{k}];"
-                                f"[w{k}][l{k}]overlay=W-w-24:{PY[k] - 160 + 12}+(136-h)/2:shortest=1[v]")
+                box, pos = (("400:136", f"W-w-24:{PY[k] - 160 + 12}+(136-h)/2") if heads
+                            else ("340:150", f"24:{PY[k] + 24}"))
+                fg = fg[:-3] + (f"[w{k}];[{n}:v]scale={box}:force_original_aspect_ratio=decrease,format=rgba[l{k}];"
+                                f"[w{k}][l{k}]overlay={pos}:shortest=1[v]")
         encode(parts, fg, out, dur)
         labels = seg.get("labels") or ["", ""]
         info = {"cap_y": PY[1] - 2, "labels": [(labels[j], PY[j] + 20) for j in (0, 1)]}
         if heads:
             info["bands"] = [PY[0] - 160, PY[1] - 160]
+        else:
+            info["stack"] = (PY, PH)
         return out, dur, info
     sw, sh = size(seg["src"])
     pre = blurs(seg, sw, sh)
@@ -286,6 +294,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for label, ly in ([] if "bands" in info else info.get("labels", [])):
             if label:
                 ev.append(f"Dialogue: 1,{t(off)},{t(off + dur)},Label,,0,0,0,,{{\\pos(40,{ly})}}{txt(label)}")
+        if "stack" in info:   # stat comparison: round name big on top, each panel's "big" number pops in over it
+            py, ph = info["stack"]
+            if seg.get("heading"):
+                ev.append(f"Dialogue: 4,{t(off)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{py[0] // 2})"
+                          f"\\fs{spec.get('head_big', 130)}\\bord10{pop()}}}{txt(seg['heading'])}")
+            for j, key in enumerate(("top", "bottom")):
+                if seg[key].get("big"):
+                    at = off + seg[key].get("big_at", 0.4 + 1.0 * j)   # top number first, then the bottom one
+                    fs = spec.get("big_fs", 150)
+                    first, *rest = seg[key]["big"].split("\n")   # "*235* MILL.\nen total": a smaller line under it
+                    body = txt(first) + "".join(f"\\N{{\\fs{fs * 58 // 100}\\bord8}}{txt(r)}" for r in rest)
+                    ev.append(f"Dialogue: 4,{t(at)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{py[j] + ph - 170})"
+                              f"\\fs{fs}\\bord12{pop()}}}{body}")
+            if seg.get("vs"):
+                ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{py[1]})\\fs110\\bord10}}{txt('*VS*')}")
         if seg.get("heading") and "head_y" in info:   # e.g. "*#1* JUANSGUARNIZO" over a "fit" clip
             hy, fs = info['head_y'], ""
             if spec.get("head_big"):   # big number centered in the band above the clip, e.g. "*#5*"
