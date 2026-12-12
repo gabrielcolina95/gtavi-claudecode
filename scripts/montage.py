@@ -22,7 +22,8 @@ between the two panels at "verdict_at" seconds into the segment (default 1).
 "erase": same boxes as "blur", but filled from the surrounding pixels first (burned-in streamer captions).
 Stat comparisons (sales, scores): no "head"; each panel gets "big": "*3,790* MDD" (huge, pops in over the clip, top
 first) and "logo" (corner); the segment's "heading" ("PRIMER DÍA") sits big in the top band, "vs": true puts a red VS
-on the seam; "big_fs" at the top level sets the number size (default 150).
+on the seam; top-level "big_fs" (number size, default 150), "big_gap" (px from the seam to each number, mirrored,
+default 230) and "vs_fs".
 Per-game headings instead: "top"/"bottom" get "head": {"name": "GTA V", "note": "rompes el vidrio", "mark": "x"}
 (mark: check, x, same, diff; optional "logo": a PNG shown on the right of the band); each panel then gets a text band above it; "pop": false skips the pop-in animation.
 Title card: {"layout": "intro", "src": ..., "start": ..., "end": ..., "text": "line 1\nline *2*"} (clip blurred behind).
@@ -301,14 +302,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                           f"\\fs{spec.get('head_big', 130)}\\bord10{pop()}}}{txt(seg['heading'])}")
             for j, key in enumerate(("top", "bottom")):
                 if seg[key].get("big"):
+                    # mirrored around the seam: the top number sits "big_gap" px above it, the bottom one as far below
                     at = off + seg[key].get("big_at", 0.4 + 1.0 * j)   # top number first, then the bottom one
-                    fs = spec.get("big_fs", 150)
+                    fs, gap = spec.get("big_fs", 150), spec.get("big_gap", 230)
+                    y = py[1] - gap if j == 0 else py[1] + gap
                     first, *rest = seg[key]["big"].split("\n")   # "*235* MILL.\nen total": a smaller line under it
-                    body = txt(first) + "".join(f"\\N{{\\fs{fs * 58 // 100}\\bord8}}{txt(r)}" for r in rest)
-                    ev.append(f"Dialogue: 4,{t(at)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{py[j] + ph - 170})"
-                              f"\\fs{fs}\\bord12{pop()}}}{body}")
+                    ev.append(f"Dialogue: 4,{t(at)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{y})"
+                              f"\\fs{fs}\\bord12{pop()}}}{txt(first)}")
+                    for r in rest:
+                        y += fs * 3 // 4
+                        ev.append(f"Dialogue: 4,{t(at)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{y})"
+                                  f"\\fs{fs * 55 // 100}\\bord9{pop()}}}{txt(r)}")
             if seg.get("vs"):
-                ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{py[1]})\\fs110\\bord10}}{txt('*VS*')}")
+                ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Head,,0,0,0,,{{\\an5\\pos({W // 2},{py[1]})\\fs{spec.get('vs_fs', 110)}\\bord10}}{txt('*VS*')}")
         if seg.get("heading") and "head_y" in info:   # e.g. "*#1* JUANSGUARNIZO" over a "fit" clip
             hy, fs = info['head_y'], ""
             if spec.get("head_big"):   # big number centered in the band above the clip, e.g. "*#5*"
