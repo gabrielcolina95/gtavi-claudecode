@@ -20,6 +20,8 @@ spec.json:
 Comparisons: "verdict": "same" (green circle with =) or "diff" (red circle with a crossed =) pops in on the seam
 between the two panels at "verdict_at" seconds into the segment (default 1).
 "erase": same boxes as "blur", but filled from the surrounding pixels first (burned-in streamer captions).
+"duel": the same stat round over full-screen cinematics, "top" clip first then "bottom" (each number pops in with
+its game's clip; "y"/"h" crop trailer letterbox bars; "soften"/"dim" set the blur and darkening).
 Stat comparisons (sales, scores): no "head"; each panel gets "big": "*3,790* MDD" (huge, pops in over the clip, top
 first) and "logo" (corner); the segment's "heading" ("PRIMER DÍA") sits big in the top band, "vs": true puts a red VS
 on the seam; top-level "big_fs" (number size, default 150), "big_gap" (px from the seam to each number, mirrored,
@@ -160,6 +162,27 @@ def segment(seg, i, work):
                             f"[i{k}][g{k}]overlay={xs[k]}-w/2:{INTRO_LOGO_Y}+({lh}-h)/2:shortest=1[v]")
         encode(inputs, fg, out, dur)
         return out, dur, {"cap_y": H // 2}
+    if layout == "duel":
+        # one round of a stat comparison over full-screen cinematics: "top" plays first (e.g. a GTA V trailer shot),
+        # then "bottom" (GTA VI); each 9:16 crop is blurred a little and darkened so the big numbers read
+        da = seg["top"]["end"] - seg["top"]["start"]
+        dur = da + seg["bottom"]["end"] - seg["bottom"]["start"]
+        parts, fg = [], ""
+        for k, key in enumerate(("top", "bottom")):
+            s = seg[key]; sw, sh = size(s["src"])
+            cw, ch, cx, cy = window(s, sw, sh, W / H, 1.0)   # "y"/"h" skip letterbox bars, "x" picks the subject
+            parts.append((s["src"], s["start"], s["end"]))
+            fg += (f"[{k}:v]setpts=PTS-STARTPTS,crop={cw}:{ch}:{cx}:{cy},scale={W}:{H},boxblur={seg.get('soften', 2)}:1,"
+                   f"eq=brightness={seg.get('dim', -0.12)},fps=30,setsar=1[q{k}];")
+        fg += "[q0][q1]concat=n=2:v=1:a=0[v]"
+        for k, key in enumerate(("top", "bottom")):   # the playing game's logo, top-left under the heading
+            if seg[key].get("logo"):
+                n = len(parts); parts.append((seg[key]["logo"], None, None))
+                on = f"lt(t,{da:.2f})" if k == 0 else f"gte(t,{da:.2f})"
+                fg = fg[:-3] + (f"[w{k}];[{n}:v]scale=340:150:force_original_aspect_ratio=decrease,format=rgba[l{k}];"
+                                f"[w{k}][l{k}]overlay=30:290:enable='{on}':shortest=1[v]")
+        encode(parts, fg, out, dur)
+        return out, dur, {"cap_y": H // 2, "stack": ((300, H // 2), 800), "switch": da}   # heading at y 150
     if layout == "stack":
         heads = "head" in seg["top"] or "head" in seg["bottom"]
         # with per-game headings: a 160 px text band above each panel; otherwise panels touch and labels sit inside
@@ -303,7 +326,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             for j, key in enumerate(("top", "bottom")):
                 if seg[key].get("big"):
                     # mirrored around the seam: the top number sits "big_gap" px above it, the bottom one as far below
-                    at = off + seg[key].get("big_at", 0.4 + 1.0 * j)   # top number first, then the bottom one
+                    at = off + seg[key].get("big_at", (0.4 + 1.0 * j) if "switch" not in info
+                                            else (0.3 if j == 0 else info["switch"] + 0.3))   # duel: with its clip
                     fs, gap = spec.get("big_fs", 150), spec.get("big_gap", 230)
                     y = py[1] - gap if j == 0 else py[1] + gap
                     first, *rest = seg[key]["big"].split("\n")   # "*235* MILL.\nen total": a smaller line under it
