@@ -29,6 +29,7 @@ default 230) and "vs_fs".
 Per-game headings instead: "top"/"bottom" get "head": {"name": "GTA V", "note": "rompes el vidrio", "mark": "x"}
 (mark: check, x, same, diff; optional "logo": a PNG shown on the right of the band); each panel then gets a text band above it; "pop": false skips the pop-in animation.
 Title card: {"layout": "intro", "src": ..., "start": ..., "end": ..., "text": "line 1\nline *2*"} (clip blurred behind).
+"soften"/"dim" set its blur (default 10) and darkening (-0.2); "fs" makes the title bigger (e.g. 220).
 "title" at the top level is optional (kept on top for the whole clip).
 "transition": "zoom" at the top level: zoom-punch + flash between segments (the title card flies out into the first one);
 a segment with "transition": false gets a plain cut. "eq" on a stack panel (e.g. "gamma=1.5") lifts a dark clip.
@@ -147,8 +148,8 @@ def segment(seg, i, work):
         # title card: the clip fills the frame, blurred and darkened, with a big title on top (drawn in ass())
         sw, sh = size(seg["src"]); cw, ch, cx, cy = window(seg, sw, sh, W / H, 1.0)
         dur = seg["end"] - seg["start"]
-        fg = (f"[0:v]setpts=PTS-STARTPTS,crop={cw}:{ch}:{cx}:{cy},scale={W}:{H},boxblur=10:2,"
-              f"eq=brightness=-0.2,fps=30,setsar=1[v]")
+        fg = (f"[0:v]setpts=PTS-STARTPTS,crop={cw}:{ch}:{cx}:{cy},scale={W}:{H},boxblur={seg.get('soften', 10)}:2,"
+              f"eq=brightness={seg.get('dim', -0.2)},fps=30,setsar=1[v]")
         inputs = [(seg["src"], seg["start"], seg["end"])]
         # "logos": [left, right] under the two names of "versus"; they fade in and fade out with the title
         logos = seg.get("logos", [])
@@ -298,7 +299,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             out = rf"\t({int(dur * 1000) - 220},{int(dur * 1000)},\fscx260\fscy260\alpha&HFF&)" if spec.get("transition") and not seg.get("outro") else ""
             vs = seg.get("versus")   # ["GTA V", "GTA VI"]: two names with a red VS between, logos below (see segment())
             y = (INTRO_VS_Y - 330) if vs else H // 2
-            ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{y}){pop()}{out}}}{body}")
+            fsz = f"\\fs{seg['fs']}" if seg.get("fs") else ""   # "fs": bigger title (absolute size, e.g. 220)
+            ev.append(f"Dialogue: 5,{t(off)},{t(off + dur)},Intro,,0,0,0,,{{\\an5\\pos({W // 2},{y}){fsz}{pop()}{out}}}{body}")
             if vs:
                 names = (((INTRO_X[0], vs[0]), (W // 2, "*VS*"), (INTRO_X[1], vs[1])) if len(vs) == 2
                          else tuple(zip((190, 540, 890), vs)))   # 3 names: no VS, smaller
