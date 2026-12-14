@@ -19,6 +19,7 @@ spec.json:
                "blur": [[0.89, 0.46, 0.11, 0.12]]}]}        # boxes to blur (stream overlays), source fractions
 Comparisons: "verdict": "same" (green circle with =) or "diff" (red circle with a crossed =) pops in on the seam
 between the two panels at "verdict_at" seconds into the segment (default 1).
+"cap_fs" makes a segment's "texts" bigger (absolute size, e.g. 180); "cap_y" moves them.
 "erase": same boxes as "blur", but filled from the surrounding pixels first (burned-in streamer captions).
 "duel": the same stat round over full-screen cinematics, "top" clip first then "bottom" (each number pops in with
 its game's clip; "y"/"h" crop trailer letterbox bars; "soften"/"dim" set the blur and darkening).
@@ -352,7 +353,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             cy = seg.get("cap_y", info["cap_y"])  # per-segment override, e.g. to keep the text clear of an arrow
             cx = (W - 190) // 2 if seg.get("verdict") else W // 2  # leave room for the verdict badge on the right
             anim = pop() if spec.get("cap_pop") else ""   # each phrase pops in, like the viral edits
-            ev.append(f"Dialogue: 1,{t(off + a)},{t(off + min(b, dur))},Cap,,0,0,0,,{{\\pos({cx},{cy}){anim}}}{txt(s)}")
+            cfs = f"\\fs{seg['cap_fs']}" if seg.get("cap_fs") else ""   # "cap_fs": bigger captions (absolute size)
+            ev.append(f"Dialogue: 1,{t(off + a)},{t(off + min(b, dur))},Cap,,0,0,0,,{{\\pos({cx},{cy}){cfs}{anim}}}{txt(s)}")
         if seg.get("arrow") and "to_out" in info:
             a, b, fx, fy = seg["arrow"]
             x, y = info["to_out"](fx, fy)
